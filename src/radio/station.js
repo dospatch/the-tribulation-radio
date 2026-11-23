@@ -12,6 +12,7 @@ class StationEngine {
     this.announcementDir = announcementDir;
     this.volume = Math.min(100, Math.max(0, Number(volume) || 0));
     this.running = false;
+    this.everStarted = false;
     this.ffmpeg = null;
     this.currentTrack = null;
     this.startedAt = null;
@@ -111,6 +112,7 @@ class StationEngine {
     if (this.running) return this.getStatus();
     this.refreshPlaylist();
     this.running = true;
+    this.everStarted = true;
     this.startedAt = new Date();
     this.playNext();
     return this.getStatus();
@@ -199,7 +201,15 @@ class StationEngine {
     });
     child.on("error", error => {
       console.error("Station FFmpeg error:", error.message);
-      if (this.ffmpeg === child) this.ffmpeg = null;
+      if (this.ffmpeg !== child) return;
+      this.ffmpeg = null;
+      const failedTrack = this.currentTrack;
+      this.currentTrack = null;
+      this.trackStartedAt = null;
+      if (this.onTrackEnd && failedTrack) {
+        Promise.resolve(this.onTrackEnd(failedTrack))
+          .catch(hookError => console.error("Station track-end hook error:", hookError.message));
+      }
       if (this.running) this.scheduleNext();
     });
     child.on("close", code => {
