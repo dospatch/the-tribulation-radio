@@ -196,6 +196,9 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
     if (parsedUrl) {
       await interaction.deferReply({ ephemeral: true });
       try {
+        // Submitted URL playback takes over the voice channel; stop the main broadcast first.
+        radio?.stop();
+        station?.stop();
         const result = await urlMusicQueue.enqueue(parsedUrl.toString(), interaction.user.id);
         const detail = result.queued
           ? "Added to the playback queue."
@@ -231,6 +234,8 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
 
     await interaction.deferReply({ ephemeral: true });
     try {
+      // Local one-off playback also takes over the voice channel; avoid concurrent players.
+      radio?.stop();
       station.queueFile(match, "push");
       const queueNotice = (config.statusChannelId && interaction.guild.channels.cache.get(config.statusChannelId)) ||
         (config.chatChannelId && interaction.guild.channels.cache.get(config.chatChannelId));
@@ -387,9 +392,15 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
 
   if (subcommand === "queue") {
     const q = urlMusicQueue ? urlMusicQueue.getQueue() : { current: null, upcoming: [], count: 0 };
+    const stationTrack = station?.getStatus?.().currentTrack;
+    const liveStatus = radio?.getStatus?.();
     const current = q.current
       ? "**🎵 NOW PLAYING:** " + String(q.current.title || q.current.url).slice(0, 180) + " • <@" + q.current.requester + ">"
-      : "**🎵 NOW PLAYING:** Nothing right now.";
+      : stationTrack
+        ? "**🎵 NOW PLAYING:** **" + String(stationTrack.title).slice(0, 180) + "** • Station rotation"
+        : liveStatus?.running
+          ? "**🎵 NOW PLAYING:** Tribulation Radio live stream (track metadata unavailable)"
+          : "**🎵 NOW PLAYING:** Nothing right now.";
     const next = q.upcoming.length
       ? q.upcoming.slice(0, 10).map((item, i) =>
           (i + 1) + ". **" + String(item.title || item.url).slice(0, 180) + "** • <@" + item.requester + ">"
