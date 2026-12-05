@@ -381,9 +381,19 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
 
   if (subcommand === "queue") {
     const q = urlMusicQueue ? urlMusicQueue.getQueue() : { current: null, upcoming: [], count: 0 };
-    const current = q.current ? "**Now:** " + q.current.url + " • <@" + q.current.requester + ">" : "Nothing playing.";
-    const next = q.upcoming.length ? q.upcoming.slice(0, 10).map((item, i) => (i + 1) + ". " + item.url + " • <@" + item.requester + ">").join("\\n") : "No upcoming links.";
-    return interaction.reply({ content: "🎶 **Tribulation Radio URL Queue**\\n" + current + "\\n**Up next:**\\n" + next, ephemeral: true });
+    const current = q.current
+      ? "**🎵 NOW PLAYING:** " + String(q.current.title || q.current.url).slice(0, 180) + " • <@" + q.current.requester + ">"
+      : "**🎵 NOW PLAYING:** Nothing right now.";
+    const next = q.upcoming.length
+      ? q.upcoming.slice(0, 10).map((item, i) =>
+          (i + 1) + ". **" + String(item.title || item.url).slice(0, 180) + "** • <@" + item.requester + ">"
+        ).join("\\n")
+      : "Queue is empty.";
+    return interaction.reply({
+      content: "🎶 **TRIBULATION RADIO • PLAYBACK QUEUE**\\n" + current +
+        "\\n\\n**📥 UP NEXT (" + q.upcoming.length + "):**\\n" + next,
+      ephemeral: true
+    });
   }
   if (subcommand === "skip") {
     urlMusicQueue?.skip();
