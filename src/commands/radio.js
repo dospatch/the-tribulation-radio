@@ -124,6 +124,7 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
   );
 
   if (subcommand === "start") {
+    urlMusicQueue?.stop();
     await interaction.deferReply({ ephemeral: true });
 
     try {
@@ -158,6 +159,7 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
   }
 
   if (subcommand === "stop") {
+    urlMusicQueue?.stop();
     radio.stop();
     station.stop();
 
@@ -176,6 +178,7 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
   }
 
   if (subcommand === "restart") {
+    urlMusicQueue?.stop();
     await interaction.deferReply({ ephemeral: true });
 
     try {
