@@ -15,11 +15,12 @@ class UrlMusicQueue {
     this.busy = false;
 
     this.player.on(AudioPlayerStatus.Idle, () => {
+      console.warn("[Radio player] Idle; advancing queue. Current item:", this.current?.url || "none");
       this.cleanupProcess();
       this.playNext();
     });
     this.player.on("error", error => {
-      console.error("URL music playback error:", error.message);
+      console.error("URL music playback error:", error.message, error.resource?.playStream?.readableLength);
       this.cleanupProcess();
       this.playNext();
     });
@@ -163,10 +164,13 @@ class UrlMusicQueue {
       this.player.play(resource);
       console.log("Tribulation Radio URL playback:", playbackUrl);
       this.announce("🎶 **Now playing**\n" + playbackUrl + "\nRequested by <@" + this.current.requester + ">").catch(() => {});
-      child.stderr?.on("data", chunk => console.error("yt-dlp:", chunk.toString().trim()));
-      child.on("error", error => console.error("yt-dlp process error:", error.message));
-      child.on("close", code => {
-        if (code && this.current) console.error("yt-dlp ended with code", code);
+      let outputBytes = 0;
+      child.stdout?.on("data", chunk => { outputBytes += chunk.length; });
+      child.stdout?.on("end", () => console.warn("[Radio source] stdout ended; total bytes:", outputBytes));
+      child.stderr?.on("data", chunk => console.error("[Radio ffmpeg/yt-dlp stderr]", chunk.toString().trim()));
+      child.on("error", error => console.error("[Radio source] process error:", error.message));
+      child.on("close", (code, signal) => {
+        console.warn("[Radio source] process closed:", { code, signal, outputBytes, url: playbackUrl });
       });
     } catch (error) {
       console.error("Unable to play submitted URL:", error.message);
