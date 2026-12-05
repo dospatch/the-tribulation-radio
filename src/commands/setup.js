@@ -145,6 +145,10 @@ async function execute(interaction) {
     "radio-chat",
     "Tribulation Radio community chat."
   );
+  const panel = await textChannel(
+    "radio-panel",
+    "Official Tribulation Radio station control and information panel. Keep this channel dedicated to the station panel."
+  );
   const voice = await voiceChannel("Tribulation Radio");
 
   config.categoryId = category.id;
@@ -153,6 +157,7 @@ async function execute(interaction) {
   config.statusChannelId = nowPlaying.id;
   config.requestChannelId = requests.id;
   config.chatChannelId = chat.id;
+  config.panelChannelId = panel.id;
   config.voiceChannelId = voice.id;
   config.staffRoleId = role.id;
   config.save();
