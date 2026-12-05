@@ -17,7 +17,7 @@ Tribulation Radio is a 24/7 Discord radio station built for Discord voice playba
 - Secure web dashboard for station settings
 - Automatic station startup when music is available
 - Health/status endpoints
-- Node.js 20+ support
+- Node.js 22.12+ support
 
 ## Discord Commands
 
@@ -66,6 +66,13 @@ See [music/README.md](music/README.md) for the recommended audio workflow.
 The Discord voice connection uses server deafening so the bot does not listen to Discord voice audio while it continues broadcasting the radio station.
 
 The radio player also reconnects automatically when FFmpeg, the stream, or the Discord voice connection drops.
+
+## Live Station Status
+
+- **Website status dashboard:** [Open live status](https://the-tribulation-radio.vercel.app/status.html)
+- **Render status service:** [Open dashboard directly](https://tribulation-radio-status-w5wu.onrender.com/)
+
+The dashboard reports host availability, broadcast status, Discord voice connection, library track count, volume, pending requests, listeners, and last host check. It refreshes every 30 seconds and distinguishes fresh status from cached/last-known status.
 
 ## Dashboard
 
