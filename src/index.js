@@ -394,6 +394,31 @@ webServer.listen(webPort, webHost, () => {
   console.log("Tribulation Radio web status server listening on " + webHost + ":" + webPort);
 });
 
+// Discord gateway lifecycle diagnostics. discord.js handles transient reconnects itself.
+client.on("shardReady", (id, unavailableGuilds) => {
+  console.log("[Discord gateway] Shard " + id + " ready" +
+    (unavailableGuilds?.size ? "; unavailable guilds: " + unavailableGuilds.size : ""));
+});
+client.on("shardReconnecting", id => {
+  console.warn("[Discord gateway] Shard " + id + " reconnecting; keeping service alive.");
+});
+client.on("shardResume", (id, replayedEvents) => {
+  console.log("[Discord gateway] Shard " + id + " resumed; replayed " + replayedEvents + " events.");
+});
+client.on("shardDisconnect", (event, id) => {
+  console.warn("[Discord gateway] Shard " + id + " disconnected. Code=" +
+    (event?.code ?? "unknown") + ", reason=" + (event?.reason || "none"));
+});
+client.on("error", error => {
+  console.error("[Discord client error]", error?.stack || error);
+});
+client.on("warn", warning => {
+  console.warn("[Discord client warning]", warning);
+});
+client.on("invalidated", () => {
+  console.error("[Discord gateway] Session invalidated; discord.js will attempt recovery if possible.");
+});
+
 client.once("ready", async () => {
   console.log("==============================================");
   console.log("TRIBULATION RADIO DISCORD BOT");
@@ -627,4 +652,11 @@ process.on(
   }
 );
 
-client.login(config.token);
+client.login(config.token).then(() => {
+  console.log("[Discord gateway] Login handshake started; waiting for READY event.");
+}).catch(error => {
+  console.error("[Discord gateway] Login failed:", error?.stack || error);
+  // Invalid credentials/configuration are not recoverable by gateway reconnect logic.
+  process.exitCode = 1;
+  setTimeout(() => process.exit(1), 1000).unref?.();
+});
