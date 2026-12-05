@@ -6,6 +6,7 @@ const {
 
 const config = require("../config");
 const { publishSetupPanel } = require("../radio/setup-panel");
+const { publishCommandGuide } = require("../radio/command-guide");
 
 const data = new SlashCommandBuilder()
   .setName("setup-radio")
@@ -208,6 +209,7 @@ async function execute(interaction) {
     const requests = await textChannel("song-requests", "Request songs for Tribulation Radio.");
     const chat = await textChannel("radio-chat", "Community chat for Tribulation Radio listeners.");
     const panel = await textChannel("radio-panel", "Official Tribulation Radio station information panel.", true);
+    const commandGuide = await publishCommandGuide(guild, staffRole, botMember);
     const voice = await voiceChannel("Tribulation Radio");
 
     config.categoryId = category.id;
@@ -241,6 +243,7 @@ async function execute(interaction) {
       requests + " — Song Requests",
       chat + " — Radio Chat",
       panel + " — Station Panel",
+      commandGuide + " — How to use the commands (under Information)",
       "",
       "🔊 **VOICE CHANNEL**",
       voice,

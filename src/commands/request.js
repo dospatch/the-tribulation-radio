@@ -1,10 +1,12 @@
-const { SlashCommandBuilder } = require("discord.js");
+const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const { requestEmbed } = require("../radio/embeds");
 
 const data = new SlashCommandBuilder()
   .setName("request")
   .setDescription("Send a song request to Tribulation Radio.")
-  .addStringOption(o => o.setName("song").setDescription("Song and artist you want requested.").setRequired(true));
+  .addStringOption(o => o.setName("song").setDescription("Song title and artist, or a supported direct audio link.")
+    .setMinLength(3)
+    .setMaxLength(300).setRequired(true));
 
 async function execute(interaction, config, requestQueue) {
   const song = interaction.options.getString("song", true);
@@ -18,7 +20,9 @@ async function execute(interaction, config, requestQueue) {
 
   const embed = requestEmbed(interaction.user, song);
 
-  const requestChannel = interaction.guild.channels.cache.find(
+  const requestChannel = (config.requestChannelId
+    ? interaction.guild.channels.cache.get(config.requestChannelId)
+    : null) || interaction.guild.channels.cache.find(
     ch => ch.name === "song-requests" && ch.isTextBased()
   );
 
@@ -26,8 +30,12 @@ async function execute(interaction, config, requestQueue) {
     await requestChannel.send({
       embeds: [embed],
       content: request
-        ? "**Request ID:** `" + request.id + "` • Status: 🟡 Pending approval"
-        : undefined
+        ? "**Request ID:** `" + request.id + "` • Status: 🟡 Pending staff approval"
+        : undefined,
+      components: request ? [new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("radio_request_approve:" + request.id).setLabel("Approve").setEmoji("✅").setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId("radio_request_reject:" + request.id).setLabel("Reject").setEmoji("❌").setStyle(ButtonStyle.Danger)
+      )] : []
     });
   }
 
