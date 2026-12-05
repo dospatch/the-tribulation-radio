@@ -5,6 +5,7 @@ const data = new SlashCommandBuilder()
   .setName("request")
   .setDescription("Send a song request to Tribulation Radio.")
   .addStringOption(o => o.setName("song").setDescription("Song title and artist, or a supported direct audio link.")
+    .setMinLength(3)
     .setMaxLength(300).setRequired(true));
 
 async function execute(interaction, config, requestQueue) {
