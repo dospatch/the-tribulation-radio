@@ -36,7 +36,7 @@ function isPublicIPv4(address) {
 function isPublicIPv6(address) {
   const value = address.toLowerCase().split("%")[0];
   if (value === "::" || value === "::1") return false;
-  if (value.startsWith("fc") || value.startsWith("fd")) return false;
+  if (value.startsWith("fc") || value.startsWith("fd") || value.startsWith("ff")) return false;
   if (value.startsWith("fe8") || value.startsWith("fe9") ||
       value.startsWith("fea") || value.startsWith("feb")) return false;
   if (value.startsWith("::ffff:")) {
