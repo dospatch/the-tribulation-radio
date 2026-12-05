@@ -9,173 +9,288 @@ const { publishSetupPanel } = require("../radio/setup-panel");
 
 const data = new SlashCommandBuilder()
   .setName("setup-radio")
-  .setDescription("Create the Tribulation Radio Discord channels and role.")
+  .setDescription("Create and configure the complete Tribulation Radio station.")
   .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild);
 
 async function execute(interaction) {
   await interaction.deferReply({ ephemeral: true });
 
   const guild = interaction.guild;
-  const setupWarnings = [];
+  const warnings = [];
 
-  let role = guild.roles.cache.find(r => r.name === "Radio Staff");
-  if (!role) {
-    role = await guild.roles.create({
-      name: "Radio Staff",
-      reason: "Tribulation Radio setup"
-    });
-  }
+  try {
+    // Verify permissions
+    const botMember = guild.members.me;
 
-  let category = guild.channels.cache.find(
-    c => c.type === ChannelType.GuildCategory && c.name === "TRIBULATION RADIO"
-  );
+    if (!botMember.permissions.has(PermissionFlagsBits.ManageChannels)) {
+      return interaction.editReply(
+        "❌ I need the Manage Channels permission to set up Tribulation Radio."
+      );
+    }
 
-  if (!category) {
-    category = await guild.channels.create({
-      name: "TRIBULATION RADIO",
-      type: ChannelType.GuildCategory,
-      reason: "Tribulation Radio setup"
-    });
-  }
+    if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
+      return interaction.editReply(
+        "❌ I need the Manage Roles permission to create Radio Staff."
+      );
+    }
 
-  async function textChannel(name, topic) {
-    let channel = guild.channels.cache.find(
-      c => c.parentId === category.id &&
-           c.name === name &&
-           c.type === ChannelType.GuildText
+    // Create or reuse Radio Staff
+    let staffRole = guild.roles.cache.find(
+      role => role.name === "Radio Staff"
     );
 
-    if (!channel) {
-      channel = await guild.channels.create({
-        name,
-        type: ChannelType.GuildText,
-        parent: category.id,
-        topic,
-        reason: "Tribulation Radio setup"
+    if (!staffRole) {
+      staffRole = await guild.roles.create({
+        name: "Radio Staff",
+        color: 0x8B0000,
+        hoist: true,
+        mentionable: false,
+        reason: "Tribulation Radio station setup"
       });
     }
 
-    return channel;
-  }
-
-  async function voiceChannel(name) {
-    let channel = guild.channels.cache.find(
-      c => c.parentId === category.id &&
-           c.name === name &&
-           c.type === ChannelType.GuildVoice
+    // Create or reuse category
+    let category = guild.channels.cache.find(
+      channel =>
+        channel. type === ChannelType.GuildCategory &&
+        channel. name === "TRIBULATION RADIO"
     );
 
-    if (!channel) {
-      channel = await guild.channels.create({
-        name,
-        type: ChannelType.GuildVoice,
-        parent: category.id,
-        reason: "Tribulation Radio setup"
+    if (!category) {
+      category = await guild.channels.create({
+        name: "TRIBULATION RADIO",
+        type: ChannelType.GuildCategory,
+        reason: "Tribulation Radio station setup"
       });
     }
 
-    return channel;
-  }
+    // Permission helpers
+    const everyone = guild.roles.everyone;
 
-  const configuredAnnouncements = config.announcementChannelId
-    ? guild.channels.cache.get(config.announcementChannelId)
-    : null;
-  const announcements = configuredAnnouncements?.type === ChannelType.GuildText
-    ? configuredAnnouncements
-    : await textChannel("radio-announcements", "Tribulation Radio announcements.");
+    const publicPermissions = [
+      {
+        id: everyone.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.ReadMessageHistory
+        ]
+      },
+      {
+        id: staffRole.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.ManageMessages
+        ]
+      }
+    ];
 
-  const configuredUpdates = config.updatesChannelId
-    ? guild.channels.cache.get(config.updatesChannelId)
-    : null;
-  const updates = configuredUpdates?.type === ChannelType.GuildText
-    ? configuredUpdates
-    : await textChannel(
-        "radio-updates",
-        "Public Tribulation Radio changelog and update announcements. Readable by everyone; posting restricted to Radio Staff and the bot."
+    const readOnlyPermissions = [
+      {
+        id: everyone.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.ReadMessageHistory
+        ],
+        deny: [
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.SendMessagesInThreads
+        ]
+      },
+      {
+        id: staffRole.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.ManageMessages
+        ]
+      },
+      {
+        id: botMember.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.SendMessagesInThreads
+        ]
+      }
+    ];
+
+    // Create or reuse text channels
+    async function createTextChannel(name, topic, permissions) {
+      let channel = guild.channels.cache.find(
+        c =>
+          c.type === ChannelType.GuildText &&
+          c.parentId === category.id &&
+          c.name === name
       );
 
-  // Keep the updates channel's existing visibility intact. Only adjust message
-  // posting permissions; explicit ViewChannel overwrites can conflict with the
-  // category's permissions and are not required for a read-only announcement feed.
-  async function safePermissionOverwrite(target, permissions, reason, label) {
-    try {
-      await updates.permissionOverwrites.edit(target, permissions, { reason });
-      return true;
-    } catch (error) {
-      const code = error?.code || error?.rawError?.code || "unknown";
-      const message = error?.message || "Permission overwrite failed";
-      const warning = `${label}: ${message} (Discord code ${code})`;
-      setupWarnings.push(warning);
-      console.warn(`[setup-radio] ${warning}`);
-      return false;
+      if (!channel) {
+        channel = await guild.channels.create({
+          name,
+          type: ChannelType.GuildText,
+          parent: category.id,
+          topic,
+          permissionOverwrites: permissions,
+          reason: "Tribulation Radio station setup"
+        });
+      } else {
+        await channel.setTopic(topic).catch(() => {});
+        await channel.permissionOverwrites.set(
+          permissions,
+          "Tribulation Radio permission configuration"
+        );
+      }
+
+      return channel;
     }
-  }
 
-  await safePermissionOverwrite(
-    guild.roles.everyone,
-    {
-      SendMessages: false,
-      SendMessagesInThreads: false
-    },
-    "Make radio updates read-only for members",
-    "@everyone overwrite"
-  );
+    // Create or reuse voice channel
+    async function createVoiceChannel(name) {
+      let channel = guild.channels.cache.find(
+        c =>
+          c.type === ChannelType.GuildVoice &&
+          c.parentId === category.id &&
+          c.name === name
+      );
 
-  await safePermissionOverwrite(
-    role,
-    {
-      SendMessages: true
-    },
-    "Allow Radio Staff to publish radio updates",
-    "Radio Staff overwrite"
-  );
+      if (!channel) {
+        channel = await guild.channels.create({
+          name,
+          type: ChannelType.GuildVoice,
+          parent: category.id,
+          permissionOverwrites: [
+            {
+              id: everyone.id,
+              allow: [
+                PermissionFlagsBits.ViewChannel,
+                PermissionFlagsBits.Connect,
+                PermissionFlagsBits.Speak
+              ]
+            },
+            {
+              id: staffRole.id,
+              allow: [
+                PermissionFlagsBits.ViewChannel,
+                PermissionFlagsBits.Connect,
+                PermissionFlagsBits.Speak,
+                PermissionFlagsBits.MoveMembers,
+                PermissionFlagsBits.MuteMembers
+              ]
+            }
+          ],
+          reason: "Tribulation Radio station setup"
+        });
+      }
 
-  // The bot already inherits its posting rights from its server role.
-  // Avoid creating a member-specific overwrite for the bot itself.
+      return channel;
+    }
 
-  const nowPlaying = await textChannel(
-    "now-playing",
-    "Tribulation Radio status and now-playing information."
-  );
-  const requests = await textChannel(
-    "song-requests",
-    "Tribulation Radio song requests."
-  );
-  const chat = await textChannel(
-    "radio-chat",
-    "Tribulation Radio community chat."
-  );
-  const panel = await textChannel(
-    "radio-panel",
-    "Official Tribulation Radio station control and information panel. Keep this channel dedicated to the station panel."
-  );
-  const voice = await voiceChannel("Tribulation Radio");
+    // Create station channels
+    const announcements = await createTextChannel(
+      "radio-announcements",
+      "Official Tribulation Radio announcements.",
+      readOnlyPermissions
+    );
 
-  config.categoryId = category.id;
-  config.announcementChannelId = announcements.id;
-  config.updatesChannelId = updates.id;
-  config.statusChannelId = nowPlaying.id;
-  config.requestChannelId = requests.id;
-  config.chatChannelId = chat.id;
-  config.panelChannelId = panel.id;
-  config.voiceChannelId = voice.id;
-  config.staffRoleId = role.id;
-  config.save();
+    const updates = await createTextChannel(
+      "radio-updates",
+      "Official Tribulation Radio changelog and station updates.",
+      readOnlyPermissions
+    );
 
-  await publishSetupPanel(interaction.client, config);
+    const nowPlaying = await createTextChannel(
+      "now-playing",
+      "Live Tribulation Radio status and now-playing information.",
+      readOnlyPermissions
+    );
 
-  const successMessage =
-    "Tribulation Radio channels, voice channel, Radio Staff role, and station panel are ready.";
+    const requests = await createTextChannel(
+      "song-requests",
+      "Request songs and music for Tribulation Radio.",
+      publicPermissions
+    );
 
-  if (setupWarnings.length) {
+    const chat = await createTextChannel(
+      "radio-chat",
+      "Community chat for Tribulation Radio listeners.",
+      publicPermissions
+    );
+
+    const panel = await createTextChannel(
+      "radio-panel",
+      "Official Tribulation Radio station control panel.",
+      readOnlyPermissions
+    );
+
+    const voice = await createVoiceChannel("Tribulation Radio");
+
+    // Save station configuration
+    config.categoryId = category.id;
+    config.announcementChannelId = announcements.id;
+    config.updatesChannelId = updates.id;
+    config.statusChannelId = nowPlaying.id;
+    config.requestChannelId = requests.id;
+    config.chatChannelId = chat.id;
+    config.panelChannelId = panel.id;
+    config.voiceChannelId = voice.id;
+    config.staffRoleId = staffRole.id;
+
+    config.save();
+
+    // Publish station panel
+    try {
+      await publishSetupPanel(interaction.client, config);
+    } catch (error) {
+      console.error("[setup-radio] Panel publishing failed:", error);
+      warnings.push("The station panel could not be published.");
+    }
+
+    // Success summary
+    const summary = [
+      "📻 **TRIBULATION RADIO SETUP COMPLETE**",
+      "",
+      `📂 Category: ${category}`,
+      `🛡️ Staff Role: ${staffRole}`,
+      "",
+      "**TEXT CHANNELS**",
+      `${announcements} — Announcements`,
+      `${updates} — Official Updates`,
+      `${nowPlaying} — Now Playing`,
+      `${requests} — Song Requests`,
+      `${chat} — Radio Chat`,
+      `${panel} — Station Panel`,
+      "",
+      `🔊 **VOICE CHANNEL**`,
+      `${voice}`,
+      "",
+      "✅ Channels created or reused.",
+      "✅ Permissions configured.",
+      "✅ Station configuration saved."
+    ];
+
+    if (warnings.length) {
+      summary. push(
+        "",
+        "⚠️ **Warnings**",
+        ...warnings
+      );
+    }
+
+    return interaction.editReply(summary.join("\n"));
+
+  } catch (error) {
+    console.error("[setup-radio] Setup failed:", error);
+
     return interaction.editReply(
-      `${successMessage}\n\n⚠️ Setup completed with permission warnings. The updates channel may not be fully read-only. Check the bot's Manage Channels/Manage Roles permissions and channel/category overwrites.\n\n${setupWarnings.join("\n")}`
+      `❌ **Radio setup failed.**\n\`\`\`\n${error.message}\n\`\`\`\nCheck the bot's Manage Channels and Manage Roles permissions.`
     );
   }
-
-  return interaction.editReply(
-    `${successMessage} The updates channel posting permissions were configured successfully.`
-  );
 }
 
-module.exports = { data, execute };
+module.exports = {
+  data,
+  execute
+};
