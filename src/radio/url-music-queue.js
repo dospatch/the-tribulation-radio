@@ -134,25 +134,35 @@ class UrlMusicQueue {
     this.current = this.items.shift();
     try {
       await this.ensureConnection();
-      const host = new URL(this.current.url).hostname.toLowerCase();
+      // Radio Mast preroll sample endpoints may return only the short preroll clip. Use the continuous live sample stream instead.
+      let playbackUrl = this.current.url;
+      try {
+        const parsedStream = new URL(playbackUrl);
+        if (parsedStream.hostname.toLowerCase() === "streams.radiomast.io" && parsedStream.pathname.endsWith("-preroll")) {
+          parsedStream.pathname = parsedStream.pathname.replace(/-preroll$/, "");
+          playbackUrl = parsedStream.toString();
+          console.log("Converted Radio Mast preroll URL to continuous stream:", playbackUrl);
+        }
+      } catch {}
+      const host = new URL(playbackUrl).hostname.toLowerCase();
       const isYoutube = host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be" || host.endsWith(".youtu.be");
       const child = isYoutube
-        ? ytdlp.exec(this.current.url, {
+        ? ytdlp.exec(playbackUrl, {
             format: "bestaudio/best", output: "-", quiet: true, noWarnings: true, forceIpv4: true,
             socketTimeout: 30, retries: 3, fragmentRetries: 3, noPlaylist: true,
             extractorArgs: { youtube: ["player_client=android"] }
           })
         : spawn(ffmpegPath, [
             "-hide_banner", "-loglevel", "error", "-reconnect", "1", "-reconnect_streamed", "1",
-            "-reconnect_delay_max", "5", "-i", this.current.url, "-vn", "-f", "s16le",
+            "-reconnect_delay_max", "5", "-i", playbackUrl, "-vn", "-f", "s16le",
             "-ar", "48000", "-ac", "2", "pipe:1"
           ], { stdio: ["ignore", "pipe", "pipe"] });
       this.process = child;
       const resource = createAudioResource(child.stdout, { inputType: isYoutube ? StreamType.Arbitrary : StreamType.Raw, inlineVolume: true });
       if (resource.volume) resource.volume.setVolume(Math.min(1, Math.max(0, Number(this.config.volume || 80) / 100)));
       this.player.play(resource);
-      console.log("Tribulation Radio URL playback:", this.current.url);
-      this.announce("🎶 **Now playing**\n" + this.current.url + "\nRequested by <@" + this.current.requester + ">").catch(() => {});
+      console.log("Tribulation Radio URL playback:", playbackUrl);
+      this.announce("🎶 **Now playing**\n" + playbackUrl + "\nRequested by <@" + this.current.requester + ">").catch(() => {});
       child.stderr?.on("data", chunk => console.error("yt-dlp:", chunk.toString().trim()));
       child.on("error", error => console.error("yt-dlp process error:", error.message));
       child.on("close", code => {
