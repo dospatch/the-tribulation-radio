@@ -71,7 +71,7 @@ class UrlMusicQueue {
 
     const added = tracks.map(track => ({ url: track.url, requester, title: track.title }));
     this.items.push(...added);
-    if (!this.current && !this.busy) await this.playNext();
+    if (!this.current && !this.busy) this.playNext().catch(error => console.error("URL queue start error:", error.message));
     return { item: added[0], itemsAdded: added.length, position: this.current ? this.items.length : 0, queued: Boolean(this.current) };
   }
 
@@ -100,7 +100,13 @@ class UrlMusicQueue {
         format: "bestaudio/best",
         output: "-",
         quiet: true,
-        noWarnings: true
+        noWarnings: true,
+        forceIpv4: true,
+        socketTimeout: 30,
+        retries: 3,
+        fragmentRetries: 3,
+        noPlaylist: true,
+        extractorArgs: { youtube: ["player_client=android"] }
       });
       this.process = child;
       const resource = createAudioResource(child.stdout, { inputType: StreamType.Arbitrary, inlineVolume: true });
