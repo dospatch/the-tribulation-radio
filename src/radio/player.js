@@ -46,17 +46,24 @@ class RadioPlayer {
 
     this.running = true;
 
-    if (!this.connection || this.connection.state.status === VoiceConnectionStatus.Destroyed) {
+    if (!this.connection || [VoiceConnectionStatus.Destroyed, VoiceConnectionStatus.Disconnected].includes(this.connection.state.status)) {
       this.connection = joinVoiceChannel({
         channelId: channel.id,
         guildId: channel.guild.id,
         adapterCreator: channel.guild.voiceAdapterCreator,
-        selfDeaf: true,
+        selfDeaf: false,
         selfMute: false
       });
 
       this.connection.on("error", error => {
         console.error("Voice connection error:", error.message);
+      });
+
+      this.connection.on("stateChange", (oldState, newState) => {
+        console.log("[Radio voice]", oldState.status, "->", newState.status);
+        if (newState.status === VoiceConnectionStatus.Disconnected && this.running) {
+          this.restartSoon();
+        }
       });
 
       try {
@@ -159,7 +166,9 @@ class RadioPlayer {
       if (!this.running) return;
 
       try {
-        if (!this.connection || this.connection.state.status === VoiceConnectionStatus.Destroyed) {
+        if (!this.connection || this.connection.state.status !== VoiceConnectionStatus.Ready) {
+          try { this.connection?.destroy(); } catch {}
+          this.connection = null;
           await this.start();
         } else {
           this.startStream();
