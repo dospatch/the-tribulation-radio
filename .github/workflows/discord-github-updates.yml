@@ -156,7 +156,7 @@ jobs:
             "allowed_mentions": {"parse": [], "roles": [role_id] if role_id else []},
             "embeds": [{
               "title": f"🎉 Tribulation Radio — {os.environ['RELEASE_VERSION']}",
-              "description": f"**{message[:4000]}**\n\nA new version is published. Check the release notes and commit.",
+              "description": f"**Updates included in this push**\\n{summary[:3500]}\n\nA new version is published. Check the combined release notes.",
               "url": os.environ["RELEASE_URL"],
               "color": 0xD4AF37,
               "fields": fields,
