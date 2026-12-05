@@ -151,11 +151,11 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
     await interaction.deferReply({ ephemeral: true });
 
     try {
-      config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
-      config.save();
-
-      if (!station.getStatus().running) {
-        await station.start();
+      // Broadcast the configured external stream directly. Do not replace it
+      // with the local station endpoint, which requires files in music/.
+      if (!config.streamUrl) {
+        config.streamUrl = "https://streams.radiomast.io/ref-128k-mp3-stereo";
+        config.save();
       }
 
       await radio.start();
