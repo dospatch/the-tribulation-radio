@@ -128,7 +128,7 @@ class RadioPlayer {
               metadataBuffer = pending.subarray(0, metadataBytesRemaining);
               pending = pending.subarray(metadataBytesRemaining);
               metadataBytesRemaining = 0;
-              const raw = metadataBuffer.toString("utf8").replace(/\\0+$/g, "");
+              const raw = metadataBuffer.toString("utf8").replace(/\0+$/g, "");
               const match = raw.match(/StreamTitle='([^']*)'/i);
               const title = match?.[1]?.trim();
               if (title && title !== " - " && typeof this.onTrackChange === "function") {
