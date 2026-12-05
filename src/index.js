@@ -692,32 +692,14 @@ client.on("interactionCreate", async interaction => {
     }
 
     if (interaction.customId === "radio_listen") {
-      if (!config.voiceChannelId) {
-        return interaction.reply({
-          content: "🔴 The radio voice channel has not been configured yet.",
-          flags: 64
-        });
-      }
-
-      await interaction.deferReply({ flags: 64 });
-      try {
-        const stationStatus = station.getStatus();
-        // Use the local station endpoint only when actual audio files exist.
-        // Otherwise keep the configured public live stream (Radio Mast) so the
-        // listen button never switches a live broadcast to an empty local stream.
-        if (stationStatus.tracks > 0) {
-          if (!stationStatus.running) await station.start();
-          config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
-        } else {
-          config.streamUrl = "https://streams.radiomast.io/ref-128k-mp3-stereo";
-        }
-        config.save();
-        await radio.start();
-        return interaction.editReply("🔊 **Tribulation Radio is connected and playing!** Join the configured voice channel to hear it.");
-      } catch (error) {
-        console.error("Radio listen button failed:", error.stack || error);
-        return interaction.editReply("❌ I couldn't connect/play audio: " + error.message + "\nMake sure audio files are uploaded to the station's music library.");
-      }
+      // This public button is informational only. Station configuration and
+      // playback controls are reserved for authorized staff slash commands.
+      return interaction.reply({
+        content: config.voiceChannelId
+          ? "🔊 To listen, join the **Tribulation Radio** voice channel. If the station is offline, please contact Radio Staff."
+          : "🔴 The radio voice channel has not been configured yet.",
+        flags: 64
+      });
     }
 
     if (interaction.customId === "radio_request") {
