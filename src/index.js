@@ -816,6 +816,16 @@ client.on("interactionCreate", async interaction => {
       requestQueue.approve(requestId);
       if (match) {
         station.queueFile(match, "request");
+        // Switch from the external live stream to the local station engine
+        // so the approved library track can actually be heard in Discord.
+        radio.stop();
+        if (!station.getStatus().running) {
+          await station.start();
+          automation.start();
+        }
+        config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
+        config.save();
+        await radio.start();
         await interaction.message.edit({
           content: "✅ **Request approved and added to station rotation.** 🎵 **" +
             path.basename(match, path.extname(match)) + "** • Requested by <@" + request.userId +
