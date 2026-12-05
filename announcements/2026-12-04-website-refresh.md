@@ -2,7 +2,7 @@
 
 > **Website Refresh v1.1** • December 4, 2026
 
-@Radio Updates (replace with configured Discord role mention)
+@changelogs radio update (new update-notification role)
 
 ## 🌐 WEBSITE
 - Refreshed the Tribulation Radio homepage with a polished dark navy and gold look.
@@ -14,6 +14,6 @@
 ## 🔜 NEXT UP
 - Connect and verify the live audio stream.
 - Add the official Discord invite link.
-- Configure automatic changelog posting to `#radio-announcements` with the correct update-role mention.
+- Configure automatic changelog posting to `#radio-announcements` with the @changelogs radio update role mention.
 
-**Note:** This file is the prepared announcement copy. It has not been posted to Discord yet; channel/role IDs and posting automation still need to be configured.
+**Note:** This file is the prepared announcement copy. It has not been posted to Discord yet; channel ID, the new changelog role ID, and posting automation still need to be configured.
