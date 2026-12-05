@@ -43,6 +43,8 @@ const station = new StationEngine({
   volume: config.volume
 });
 
+const discordRest = new REST({ version: "10" }).setToken(config.token);
+
 station.onTrackStart = async track => {
   if (track.type === "request") {
     const request = requestQueue.findApprovedBySong(track.title);
@@ -64,6 +66,26 @@ station.onTrackStart = async track => {
         timestamp: new Date().toISOString()
       }]
     }).catch(() => {});
+  }
+
+  // Publish each track change in the configured Discord voice-channel chat.
+  if (config.voiceChannelId) {
+    await discordRest.post(Routes.channelMessages(config.voiceChannelId), {
+      body: {
+        embeds: [{
+          title: "🎶 NOW PLAYING • TRIBULATION RADIO",
+          description: "**" + track.title + "**",
+          fields: [
+            { name: "📻 STATION", value: "Tribulation Radio", inline: true },
+            { name: "🟢 ON AIR", value: "Live broadcast", inline: true }
+          ],
+          footer: { text: "Updates appear here whenever the song changes." },
+          timestamp: new Date().toISOString()
+        }]
+      }
+    }).catch(error => {
+      console.warn("Could not post Now Playing to voice-channel chat:", error.message);
+    });
   }
 };
 
