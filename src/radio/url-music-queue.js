@@ -14,10 +14,16 @@ class UrlMusicQueue {
     this.process = null;
     this.busy = false;
 
+    this.stopped = false;
+    this.onEmpty = null;
     this.player.on(AudioPlayerStatus.Idle, () => {
       console.warn("[Radio player] Idle; advancing queue. Current item:", this.current?.url || "none");
       this.cleanupProcess();
-      this.playNext();
+      if (this.items.length) {
+        this.playNext();
+      } else if (!this.stopped && typeof this.onEmpty === "function") {
+        Promise.resolve(this.onEmpty()).catch(error => console.error("[Radio queue] Empty-queue recovery failed:", error.message));
+      }
     });
     this.player.on("error", error => {
       console.error("URL music playback error:", error.message, error.resource?.playStream?.readableLength);
@@ -72,6 +78,7 @@ class UrlMusicQueue {
       tracks = tracks.slice(0, 100);
     }
 
+    this.stopped = false;
     const added = tracks.map(track => ({ url: track.url, requester, title: track.title }));
     this.items.push(...added);
     if (!this.current && !this.busy) this.playNext().catch(error => console.error("URL queue start error:", error.message));
@@ -235,6 +242,7 @@ class UrlMusicQueue {
   }
 
   stop() {
+    this.stopped = true;
     this.items = [];
     this.player.stop(true);
     this.cleanupProcess();
