@@ -8,6 +8,7 @@ function buildSetupEmbed(config, channels, role) {
       { name: "📢 ANNOUNCEMENTS", value: String(channels.announcements), inline: true },
       { name: "🎵 NOW PLAYING", value: String(channels.nowPlaying || "Not configured"), inline: true },
       { name: "🎶 REQUESTS", value: String(channels.requests || "Not configured"), inline: true },
+      { name: "📻 STATION PANEL", value: String(channels.panel || "Not configured"), inline: true },
       { name: "🔊 VOICE", value: String(channels.voice || "Not configured"), inline: true },
       { name: "🛡️ RADIO STAFF", value: String(role || "Not configured"), inline: true }
     )
@@ -28,6 +29,7 @@ async function publishSetupPanel(client, config) {
     announcements: announcements,
     nowPlaying: await resolve(config.statusChannelId),
     requests: await resolve(config.requestChannelId),
+    panel: await resolve(config.panelChannelId),
     voice: await resolve(config.voiceChannelId)
   };
   const role = config.staffRoleId
