@@ -182,6 +182,28 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
 
   if (subcommand === "push") {
     const requested = interaction.options.getString("song", true).trim();
+
+    // Accept direct YouTube/HTTP(S) URLs as well as station-library filenames.
+    let parsedUrl = null;
+    try {
+      parsedUrl = new URL(requested);
+      if (!["http:", "https:"].includes(parsedUrl.protocol)) parsedUrl = null;
+    } catch {}
+
+    if (parsedUrl) {
+      await interaction.deferReply({ ephemeral: true });
+      try {
+        const result = await urlMusicQueue.enqueue(parsedUrl.toString(), interaction.user.id);
+        const detail = result.queued
+          ? "Added to the playback queue."
+          : "Starting playback now.";
+        return interaction.editReply("📤 **Pushed to Tribulation Radio!**\n🎶 " + parsedUrl.toString() + "\n" + detail + " The bot will join the configured voice channel.");
+      } catch (error) {
+        console.error("Radio URL push failed:", error.stack || error);
+        return interaction.editReply("❌ Push failed: " + error.message);
+      }
+    }
+
     const musicDir = path.join(__dirname, "..", "..", "music");
     const files = fs.existsSync(musicDir)
       ? fs.readdirSync(musicDir, { withFileTypes: true })
