@@ -412,7 +412,7 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
       "**Voice channel:** " + (config.voiceChannelId ? "<#" + config.voiceChannelId + ">" : "not configured"),
       "**Radio stream:** " + streamHost,
       "**Station engine:** " + (stationStatus.running ? "🟢 Running" : "🔴 Stopped"),
-      "**Local music library:** " + stationStatus.tracks + " tracks • " + stationStatus.listeners + " stream listeners,
+      "**Local music library:** " + stationStatus.tracks + " tracks • " + stationStatus.listeners + " stream listeners",
       "**URL queue:** " + (urlQueue.current ? "playing" : "idle") + " • " + urlQueue.upcoming.length + " upcoming,
       "**Song requests:** " + pending + " pending • " + approved + " approved,
       "**Volume:** " + voice.volume + "%"
