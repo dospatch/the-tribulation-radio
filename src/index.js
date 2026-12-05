@@ -659,19 +659,24 @@ client.on("interactionCreate", async interaction => {
     }
 
     if (interaction.customId === "radio_listen") {
-      if (config.voiceChannelId) {
+      if (!config.voiceChannelId) {
         return interaction.reply({
-          content:
-            "🔊 Join the configured **Tribulation Radio** voice channel to listen live.",
+          content: "🔴 The radio voice channel has not been configured yet.",
           flags: 64
         });
       }
 
-      return interaction.reply({
-        content:
-          "🔴 The radio voice channel has not been configured yet.",
-        flags: 64
-      });
+      await interaction.deferReply({ flags: 64 });
+      try {
+        config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
+        config.save();
+        if (!station.getStatus().running) await station.start();
+        await radio.start();
+        return interaction.editReply("🔊 **Tribulation Radio is connected and playing!** Join the configured voice channel to hear it.");
+      } catch (error) {
+        console.error("Radio listen button failed:", error.stack || error);
+        return interaction.editReply("❌ I couldn't connect/play audio: " + error.message + "\nMake sure audio files are uploaded to the station's music library.");
+      }
     }
 
     if (interaction.customId === "radio_request") {
