@@ -148,6 +148,14 @@ class UrlMusicQueue {
     if (this.current) this.player.stop(true);
   }
 
+  pause() {
+    return this.player.pause();
+  }
+
+  resume() {
+    return this.player.unpause();
+  }
+
   clear() {
     this.items = [];
   }
