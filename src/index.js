@@ -17,6 +17,8 @@ const RequestQueue = require("./radio/requests");
 const StationAutomation = require("./radio/automation");
 const path = require("node:path");
 const { liveEmbed, liveButtons } = require("./radio/embeds");
+const { canControlRadio } = require("./permissions");
+const { validatePlaybackUrl } = require("./radio/url-safety");
 
 if (!config.token) {
   console.error("DISCORD_TOKEN is missing.");
@@ -738,6 +740,101 @@ client.on("interactionCreate", async interaction => {
     }
 
     if (!interaction.isButton()) {
+      return;
+    }
+
+    const requestActionMatch = interaction.customId.match(/^radio_request_(approve|reject):([a-z0-9]+)$/i);
+    if (requestActionMatch) {
+      const action = requestActionMatch[1].toLowerCase();
+      const requestId = requestActionMatch[2];
+
+      if (!canControlRadio(interaction, config)) {
+        return interaction.reply({
+          content: "🛡️ Only Radio Staff, Manage Server, or Administrators can approve or reject song requests.",
+          ephemeral: true
+        });
+      }
+
+      const request = requestQueue.find(requestId);
+      if (!request || request.status !== "pending") {
+        return interaction.reply({ content: "⚠️ This request was already handled or could not be found.", ephemeral: true });
+      }
+
+      // Acknowledge the button immediately while URL validation/queueing runs.
+      await interaction.deferUpdate();
+
+      if (action === "reject") {
+        requestQueue.reject(requestId);
+        await interaction.message.edit({
+          content: "❌ **Request rejected by Radio Staff.** Request ID: " + requestId + " • **" + request.song.slice(0, 180) + "**",
+          components: []
+        });
+        const requester = await client.users.fetch(request.userId).catch(() => null);
+        await requester?.send("❌ Your Tribulation Radio song request was rejected by staff: **" + request.song.slice(0, 180) + "**").catch(() => {});
+        return;
+      }
+
+      let parsedRequestUrl = null;
+      try {
+        parsedRequestUrl = new URL(request.song);
+        if (!["http:", "https:"].includes(parsedRequestUrl.protocol)) parsedRequestUrl = null;
+      } catch {}
+
+      if (parsedRequestUrl) {
+        try {
+          const safeUrl = await validatePlaybackUrl(parsedRequestUrl.toString());
+          radio.stop();
+          station.stop();
+          automation.stop();
+          const result = await urlMusicQueue.enqueue(safeUrl, request.userId);
+          requestQueue.approve(requestId);
+          await interaction.message.edit({
+            content: "✅ **Request approved by Radio Staff and added to playback.** " +
+              (result.queued ? "Queue position: **" + result.position + "**." : "It is starting now.") +
+              "\n🎵 " + request.song.slice(0, 180) + " • Request ID: " + requestId,
+            components: []
+          });
+          const requester = await client.users.fetch(request.userId).catch(() => null);
+          await requester?.send("✅ Your Tribulation Radio request was approved and queued: **" + request.song.slice(0, 180) + "**").catch(() => {});
+          return;
+        } catch (error) {
+          return interaction.followUp({ content: "⚠️ I couldn't queue this link safely: " + error.message + ". The request is still pending.", ephemeral: true });
+        }
+      }
+
+      const musicDir = path.join(__dirname, "..", "music");
+      const files = fs.existsSync(musicDir)
+        ? fs.readdirSync(musicDir, { withFileTypes: true }).filter(entry => entry.isFile()).map(entry => path.join(musicDir, entry.name))
+        : [];
+      const normalize = value => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+      const wanted = normalize(request.song);
+      const match = wanted ? files.find(file => {
+        const name = normalize(path.basename(file, path.extname(file)));
+        return name && (name.includes(wanted) || wanted.includes(name));
+      }) : null;
+
+      requestQueue.approve(requestId);
+      if (match) {
+        station.queueFile(match, "request");
+        await interaction.message.edit({
+          content: "✅ **Request approved and added to station rotation.** 🎵 **" +
+            path.basename(match, path.extname(match)) + "** • Requested by <@" + request.userId +
+            "> • Request ID: " + requestId,
+          components: []
+        });
+      } else {
+        await interaction.message.edit({
+          content: "✅ **Request approved by Radio Staff:** **" + request.song.slice(0, 180) +
+            "**\n⚠️ I couldn't find a matching audio file in the station music library, so it is approved but not queued for playback yet. Staff can add the song file to the music library.",
+          components: []
+        });
+      }
+
+      const requester = await client.users.fetch(request.userId).catch(() => null);
+      await requester?.send(match
+        ? "✅ Your Tribulation Radio request was approved and added to the station rotation: **" + request.song.slice(0, 180) + "**"
+        : "✅ Your Tribulation Radio request was approved. The station needs its audio file before it can play: **" + request.song.slice(0, 180) + "**"
+      ).catch(() => {});
       return;
     }
 
