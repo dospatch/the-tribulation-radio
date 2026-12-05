@@ -51,13 +51,18 @@ class UrlMusicQueue {
         try {
           const info = JSON.parse(output);
           const entries = Array.isArray(info.entries) ? info.entries : [info];
-          const tracks = entries.filter(entry => entry && (entry.id || entry.url || entry.webpage_url)).map(entry => {
+          const extractor = String(info.extractor_key || info.extractor || "").toLowerCase();
+          const tracks = entries.filter(entry => entry && (entry.id || entry.url || entry.webpage_url || entry.original_url)).map(entry => {
+            const entryExtractor = String(entry.extractor_key || entry.extractor || extractor).toLowerCase();
             let videoUrl = entry.webpage_url || entry.original_url || entry.url;
-            if (videoUrl && !videoUrl.startsWith("http://") && !videoUrl.startsWith("https://") && entry.id && String(entry.extractor_key || entry.extractor || info.extractor_key || "").toLowerCase().includes("youtube")) {
-              videoUrl = "https://www.youtube.com/watch?v=" + entry.id;
+            const isYouTube = entryExtractor.includes("youtube");
+            if (isYouTube && entry.id && (!videoUrl || !/^https?:\\/\\//i.test(videoUrl))) {
+              videoUrl = "https://www.youtube.com/watch?v=" + encodeURIComponent(entry.id);
+            } else if (videoUrl && !/^https?:\\/\\//i.test(videoUrl) && entry.id && isYouTube) {
+              videoUrl = "https://www.youtube.com/watch?v=" + encodeURIComponent(entry.id);
             }
             return { url: videoUrl, title: entry.title || entry.id || videoUrl };
-          }).filter(entry => entry.url && (entry.url.startsWith("http://") || entry.url.startsWith("https://")));
+          }).filter(entry => entry.url && /^https?:\\/\\//i.test(entry.url));
           resolve(tracks);
         } catch (error) {
           reject(new Error("Playlist metadata could not be read: " + error.message));
@@ -207,11 +212,22 @@ class UrlMusicQueue {
       }
     } catch (error) {
       console.error("Unable to play submitted URL:", error.message);
-      this.announce("⚠️ Could not play that link. It may be unsupported, unavailable, or restricted.").catch(() => {});
+      const failed = this.current;
+      this.announce("⚠️ Skipping an unavailable/restricted item and continuing the queue.").catch(() => {});
       this.cleanupProcess();
       this.current = null;
       this.busy = false;
-      return this.playNext();
+      // Do not recurse through a long run of broken playlist entries. Advance one
+      // item per event-loop turn so a playlist of failures cannot exhaust the stack.
+      if (this.items.length) {
+        Promise.resolve().then(() => this.playNext()).catch(nextError =>
+          console.error("[Radio queue] Could not advance after failed item:", nextError.message)
+        );
+      } else if (!this.stopped && typeof this.onEmpty === "function") {
+        Promise.resolve().then(() => this.onEmpty()).catch(recoveryError =>
+          console.error("[Radio queue] Empty-queue recovery failed after item:", recoveryError.message)
+        );
+      }
     }
     this.busy = false;
   }
