@@ -147,31 +147,33 @@ class UrlMusicQueue {
       } catch {}
       const host = new URL(playbackUrl).hostname.toLowerCase();
       const isYoutube = host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be" || host.endsWith(".youtu.be");
+      // For direct stream URLs, let discord.js voice build its standard FFmpeg pipeline
+      // (using the system FFmpeg), instead of spawning ffmpeg-static manually. The
+      // bundled static binary was crashing with SIGSEGV before emitting any audio.
       const child = isYoutube
         ? ytdlp.exec(playbackUrl, {
             format: "bestaudio/best", output: "-", quiet: true, noWarnings: true, forceIpv4: true,
             socketTimeout: 30, retries: 3, fragmentRetries: 3, noPlaylist: true,
             extractorArgs: { youtube: ["player_client=android"] }
           })
-        : spawn(ffmpegPath, [
-            "-hide_banner", "-loglevel", "error", "-reconnect", "1", "-reconnect_streamed", "1",
-            "-reconnect_delay_max", "5", "-i", playbackUrl, "-vn", "-f", "s16le",
-            "-ar", "48000", "-ac", "2", "pipe:1"
-          ], { stdio: ["ignore", "pipe", "pipe"] });
+        : null;
       this.process = child;
-      const resource = createAudioResource(child.stdout, { inputType: isYoutube ? StreamType.Arbitrary : StreamType.Raw, inlineVolume: true });
-      if (resource.volume) resource.volume.setVolume(Math.min(1, Math.max(0, Number(this.config.volume || 80) / 100)));
+      const resource = createAudioResource(isYoutube ? child.stdout : playbackUrl, {
+        inputType: StreamType.Arbitrary
+      });
       this.player.play(resource);
       console.log("Tribulation Radio URL playback:", playbackUrl);
       this.announce("🎶 **Now playing**\n" + playbackUrl + "\nRequested by <@" + this.current.requester + ">").catch(() => {});
-      let outputBytes = 0;
-      child.stdout?.on("data", chunk => { outputBytes += chunk.length; });
-      child.stdout?.on("end", () => console.warn("[Radio source] stdout ended; total bytes:", outputBytes));
-      child.stderr?.on("data", chunk => console.error("[Radio ffmpeg/yt-dlp stderr]", chunk.toString().trim()));
-      child.on("error", error => console.error("[Radio source] process error:", error.message));
-      child.on("close", (code, signal) => {
-        console.warn("[Radio source] process closed:", { code, signal, outputBytes, url: playbackUrl });
-      });
+      if (child) {
+        let outputBytes = 0;
+        child.stdout?.on("data", chunk => { outputBytes += chunk.length; });
+        child.stdout?.on("end", () => console.warn("[Radio yt-dlp] stdout ended; total bytes:", outputBytes));
+        child.stderr?.on("data", chunk => console.error("[Radio yt-dlp stderr]", chunk.toString().trim()));
+        child.on("error", error => console.error("[Radio yt-dlp process error]", error.message));
+        child.on("close", (code, signal) => {
+          console.warn("[Radio yt-dlp] process closed:", { code, signal, outputBytes, url: playbackUrl });
+        });
+      }
     } catch (error) {
       console.error("Unable to play submitted URL:", error.message);
       this.announce("⚠️ Could not play that link. It may be unsupported, unavailable, or restricted.").catch(() => {});
