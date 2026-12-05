@@ -82,6 +82,11 @@ const data = new SlashCommandBuilder()
   )
   .addSubcommand(s =>
     s
+  .addSubcommand(s => s.setName("skip").setDescription("Skip the currently playing URL song."))
+  .addSubcommand(s => s.setName("queue").setDescription("Show current URL playback and upcoming links."))
+  .addSubcommand(s => s.setName("clear").setDescription("Clear the upcoming URL queue."))
+  .addSubcommand(s => s.setName("pause").setDescription("Pause URL music playback."))
+  .addSubcommand(s => s.setName("resume").setDescription("Resume URL music playback."))
       .setName("requests")
       .setDescription("View the current song request queue.")
   )
@@ -98,11 +103,11 @@ const data = new SlashCommandBuilder()
       .addStringOption(o => o.setName("id").setDescription("Request ID.").setRequired(true))
   );
 
-async function execute(interaction, radio, station, webPort, requestQueue) {
+async function execute(interaction, radio, station, webPort, requestQueue, urlMusicQueue) {
   const subcommand = interaction.options.getSubcommand();
 
   if (
-    !["status", "panel", "requests"].includes(subcommand) &&
+    !["status", "panel", "requests", "queue"].includes(subcommand) &&
     !canControlRadio(interaction, config)
   ) {
     return interaction.reply({
@@ -267,6 +272,29 @@ async function execute(interaction, radio, station, webPort, requestQueue) {
         "📢 Your radio announcement was posted.",
       ephemeral: true
     });
+  }
+
+  if (subcommand === "queue") {
+    const q = urlMusicQueue ? urlMusicQueue.getQueue() : { current: null, upcoming: [], count: 0 };
+    const current = q.current ? "**Now:** " + q.current.url + " • <@" + q.current.requester + ">" : "Nothing playing.";
+    const next = q.upcoming.length ? q.upcoming.slice(0, 10).map((item, i) => (i + 1) + ". " + item.url + " • <@" + item.requester + ">").join("\\n") : "No upcoming links.";
+    return interaction.reply({ content: "🎶 **Tribulation Radio URL Queue**\\n" + current + "\\n**Up next:**\\n" + next, ephemeral: true });
+  }
+  if (subcommand === "skip") {
+    urlMusicQueue?.skip();
+    return interaction.reply({ content: "⏭️ Skipping the current URL track.", ephemeral: true });
+  }
+  if (subcommand === "clear") {
+    urlMusicQueue?.clear();
+    return interaction.reply({ content: "🧹 Upcoming URL queue cleared.", ephemeral: true });
+  }
+  if (subcommand === "pause") {
+    urlMusicQueue?.pause();
+    return interaction.reply({ content: "⏸️ URL playback paused.", ephemeral: true });
+  }
+  if (subcommand === "resume") {
+    urlMusicQueue?.resume();
+    return interaction.reply({ content: "▶️ URL playback resumed.", ephemeral: true });
   }
 
   if (subcommand === "requests") {
