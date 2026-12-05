@@ -232,6 +232,12 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
     await interaction.deferReply({ ephemeral: true });
     try {
       station.queueFile(match, "push");
+      const queueNotice = (config.statusChannelId && interaction.guild.channels.cache.get(config.statusChannelId)) ||
+        (config.chatChannelId && interaction.guild.channels.cache.get(config.chatChannelId));
+      if (queueNotice?.isTextBased()) {
+        await queueNotice.send("📥 **Added to Tribulation Radio rotation:** 🎵 **" +
+          path.basename(match, path.extname(match)) + "** • Requested by <@" + interaction.user.id + ">").catch(() => {});
+      }
       if (!station.getStatus().running) await station.start();
       config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
       config.save();
@@ -467,6 +473,12 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
 
       if (match) {
         station.queueFile(match, "request");
+        const queueNotice = (config.statusChannelId && interaction.guild.channels.cache.get(config.statusChannelId)) ||
+          (config.chatChannelId && interaction.guild.channels.cache.get(config.chatChannelId));
+        if (queueNotice?.isTextBased()) {
+          await queueNotice.send("📥 **Song request added to Tribulation Radio rotation:** 🎵 **" +
+            request.song + "** • Requested by <@" + request.userId + ">").catch(() => {});
+        }
         return interaction.reply({ content: "✅ Request approved and queued for rotation.\\n🎵 **" + request.song + "**", ephemeral: true });
       }
 
