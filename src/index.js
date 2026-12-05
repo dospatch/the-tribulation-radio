@@ -454,7 +454,8 @@ client.once("ready", async () => {
       const commands = [
         require("./commands/radio").data.toJSON(),
         require("./commands/request").data.toJSON(),
-        require("./commands/setup").data.toJSON()
+        require("./commands/setup").data.toJSON(),
+        require("./commands/help").data.toJSON()
       ];
       const rest = new REST({ version: "10" }).setToken(config.token);
       await rest.put(Routes.applicationGuildCommands(config.clientId, config.guildId), { body: commands });
@@ -605,6 +606,8 @@ client.on("interactionCreate", async interaction => {
         await require("./commands/setup").execute(
           interaction
         );
+      } else if (interaction.commandName === "help") {
+        await require("./commands/help").execute(interaction);
       }
 
       return;
