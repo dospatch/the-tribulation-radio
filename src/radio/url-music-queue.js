@@ -97,7 +97,7 @@ class UrlMusicQueue {
         channelId: channel.id,
         guildId: channel.guild.id,
         adapterCreator: channel.guild.voiceAdapterCreator,
-        selfDeaf: true,
+        selfDeaf: false,
         selfMute: false,
         group: this.client.user.id,
         debug: true
