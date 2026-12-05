@@ -1,3 +1,5 @@
+const { spawn } = require("node:child_process");
+const ffmpegPath = require("ffmpeg-static");
 const { joinVoiceChannel, createAudioPlayer, createAudioResource, AudioPlayerStatus, NoSubscriberBehavior, StreamType, VoiceConnectionStatus, entersState } = require("@discordjs/voice");
 const ytdlp = require("youtube-dl-exec");
 
@@ -96,20 +98,21 @@ class UrlMusicQueue {
     this.current = this.items.shift();
     try {
       await this.ensureConnection();
-      const child = ytdlp.exec(this.current.url, {
-        format: "bestaudio/best",
-        output: "-",
-        quiet: true,
-        noWarnings: true,
-        forceIpv4: true,
-        socketTimeout: 30,
-        retries: 3,
-        fragmentRetries: 3,
-        noPlaylist: true,
-        extractorArgs: { youtube: ["player_client=android"] }
-      });
+      const host = new URL(this.current.url).hostname.toLowerCase();
+      const isYoutube = host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be" || host.endsWith(".youtu.be");
+      const child = isYoutube
+        ? ytdlp.exec(this.current.url, {
+            format: "bestaudio/best", output: "-", quiet: true, noWarnings: true, forceIpv4: true,
+            socketTimeout: 30, retries: 3, fragmentRetries: 3, noPlaylist: true,
+            extractorArgs: { youtube: ["player_client=android"] }
+          })
+        : spawn(ffmpegPath, [
+            "-hide_banner", "-loglevel", "error", "-reconnect", "1", "-reconnect_streamed", "1",
+            "-reconnect_delay_max", "5", "-i", this.current.url, "-vn", "-f", "s16le",
+            "-ar", "48000", "-ac", "2", "pipe:1"
+          ], { stdio: ["ignore", "pipe", "pipe"] });
       this.process = child;
-      const resource = createAudioResource(child.stdout, { inputType: StreamType.Arbitrary, inlineVolume: true });
+      const resource = createAudioResource(child.stdout, { inputType: isYoutube ? StreamType.Arbitrary : StreamType.Raw, inlineVolume: true });
       if (resource.volume) resource.volume.setVolume(Math.min(1, Math.max(0, Number(this.config.volume || 80) / 100)));
       this.player.play(resource);
       console.log("Tribulation Radio URL playback:", this.current.url);
