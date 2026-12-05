@@ -48,7 +48,7 @@ class UrlMusicQueue {
               videoUrl = "https://www.youtube.com/watch?v=" + entry.id;
             }
             return { url: videoUrl, title: entry.title || entry.id || videoUrl };
-          }).filter(entry => /^https?:\\/\\//i.test(entry.url || ""));
+          }).filter(entry => entry.url && (entry.url.startsWith("http://") || entry.url.startsWith("https://")));
           resolve(tracks);
         } catch (error) {
           reject(new Error("Playlist metadata could not be read: " + error.message));
