@@ -181,7 +181,11 @@ class UrlMusicQueue {
         ? ytdlp.exec(playbackUrl, {
             format: "bestaudio/best", output: "-", quiet: true, noWarnings: true, forceIpv4: true,
             socketTimeout: 30, retries: 3, fragmentRetries: 3, noPlaylist: true,
-            extractorArgs: { youtube: ["player_client=android"] }
+            // Use yt-dlp's maintained default YouTube clients instead of pinning
+            // the bot to Android, which can stop returning usable audio formats.
+            // Node is already installed by this project's Node 22+ runtime and
+            // supplies yt-dlp's JavaScript challenge-solving runtime.
+            jsRuntimes: "node"
           })
         : null;
       this.process = child;
