@@ -596,7 +596,15 @@ client.once("ready", async () => {
     }
   } catch (error) {
     console.error("Auto-start failed:", error.message);
-    console.log("Add your audio to music/, then use /radio start.");
+    if (config.voiceChannelId && radio.running) {
+      // A transient Discord voice IP-discovery/socket failure during Render
+      // startup must not leave the station marked running but silent forever.
+      // Reuse RadioPlayer\u2019s bounded exponential reconnect schedule.
+      console.warn("[Radio startup recovery] Scheduling voice reconnect after auto-start failure.");
+      radio.restartSoon();
+    } else {
+      console.log("Add your audio to music/, then use /radio start.");
+    }
   }
 
   // When playlist URLs are configured, play them through the URL queue even if no local station files exist.
