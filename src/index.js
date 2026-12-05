@@ -553,11 +553,18 @@ client.on("messageCreate", async message => {
     const url = rawUrl.replace(/[),.!?]+$/, "");
     try {
       const result = await urlMusicQueue.enqueue(url, message.author.id);
-      await message.reply({
-        content: result.queued
-          ? "🎵 Added to the Tribulation Radio queue (position " + result.position + ")."
-          : "▶️ Your link is starting on Tribulation Radio now.",
-        allowedMentions: { repliedUser: false }
+      await message.channel.send({
+        embeds: [{
+          color: result.queued ? 0xF1C40F : 0x2ECC71,
+          title: result.queued ? "🎶 TRIBULATION RADIO • LINK QUEUED" : "🎶 TRIBULATION RADIO • NOW PLAYING",
+          description: (result.queued ? "Your submitted link has been added to the radio queue." : "Your submitted link is being played on the radio now.") + "\n\n[Open submitted playlist / audio link](" + url + ")",
+          fields: [{ name: "Requested by", value: "<@" + message.author.id + ">", inline: true }, ...(result.queued ? [{ name: "Queue position", value: String(result.position), inline: true }] : [{ name: "Station", value: "Tribulation Radio • Live", inline: true }])],
+          footer: { text: "Tribulation Radio • Auto link announcements" },
+          timestamp: new Date().toISOString()
+        }],
+        allowedMentions: { users: [message.author.id] }
+      }).catch(async () => {
+        await message.reply({ content: result.queued ? "🎵 Link queued (position " + result.position + ")." : "▶️ Your link is starting now.", allowedMentions: { repliedUser: false } });
       });
     } catch (error) {
       await message.reply({
