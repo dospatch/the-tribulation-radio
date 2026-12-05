@@ -369,16 +369,16 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
     return interaction.reply({ content: "❌ Request rejected: **" + request.song + "**", ephemeral: true });
   }
   if (subcommand === "panel") {
-    const channel = interaction.guild.channels.cache.find(
-      ch =>
-        ch.name === "radio-chat" &&
-        ch.isTextBased()
+    const channel = (config.panelChannelId
+      ? interaction.guild.channels.cache.get(config.panelChannelId)
+      : null) || interaction.guild.channels.cache.find(
+      ch => ch.name === "radio-panel" && ch.isTextBased()
     );
 
     if (!channel) {
       return interaction.reply({
         content:
-          "❌ I could not find **#radio-chat**.",
+          "❌ I could not find **#radio-panel**. Run **/setup-radio** to create it.",
         ephemeral: true
       });
     }
