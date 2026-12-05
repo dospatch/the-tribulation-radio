@@ -1,4 +1,4 @@
-name: Discord GitHub Updates
+name: Tribulation Radio — Discord GitHub Announcements
 
 on:
   push:
@@ -12,15 +12,18 @@ jobs:
   announce:
     runs-on: ubuntu-latest
     steps:
-      - name: Post commit update to Discord
+      - name: Publish polished commit announcement to Discord
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_ROLE_ID: ${{ secrets.DISCORD_ROLE_ID }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           COMMIT_URL: ${{ github.event.head_commit.url }}
           AUTHOR: ${{ github.event.head_commit.author.name }}
           REPOSITORY: ${{ github.repository }}
           BRANCH: ${{ github.ref_name }}
           SHORT_SHA: ${{ github.sha }}
+          COMMIT_COUNT: ${{ github.event.size }}
+          COMPARE_URL: ${{ github.event.compare }}
         run: |
           if [ -z "$DISCORD_WEBHOOK_URL" ]; then
             echo "DISCORD_WEBHOOK_URL secret is not configured."
@@ -28,34 +31,53 @@ jobs:
           fi
           python - <<'PY'
           import json, os, urllib.request, urllib.error
+
+          role_id = os.environ.get("DISCORD_ROLE_ID", "").strip()
+          content = f"<@&{role_id}> 📣 **A new Tribulation Radio update is live!**" if role_id else "📣 **A new Tribulation Radio update is live!**"
+
+          message = os.environ.get("COMMIT_MESSAGE", "Repository update").strip()
+          if not message:
+            message = "Repository update"
+
+          fields = [
+            {"name": "📦 Repository", "value": f"`{os.environ['REPOSITORY']}`", "inline": True},
+            {"name": "🌿 Branch", "value": f"`{os.environ['BRANCH']}`", "inline": True},
+            {"name": "🔖 Commit", "value": f"[`{os.environ['SHORT_SHA'][:7]}`]({os.environ['COMMIT_URL']})", "inline": True},
+            {"name": "👨‍💻 Author", "value": os.environ.get("AUTHOR", "Unknown")[:1000], "inline": True},
+          ]
+
+          compare_url = os.environ.get("COMPARE_URL", "").strip()
+          if compare_url:
+            fields.append({"name": "🧾 Changes", "value": f"[View full commit comparison]({compare_url})", "inline": False})
+
           payload = {
-            "username": "Tribulation Radio • GitHub",
+            "username": "📻 Tribulation Radio • Updates",
+            "content": content,
+            "allowed_mentions": {"parse": [], "roles": [role_id] if role_id else []},
             "embeds": [{
-              "title": "📻 Tribulation Radio — GitHub Update",
-              "description": os.environ["COMMIT_MESSAGE"][:4000],
+              "title": "🚀 Tribulation Radio — Repository Update",
+              "description": f"**{message[:4000]}**\n\nThe project repository has been updated. Open the commit to review the changes.",
               "url": os.environ["COMMIT_URL"],
-              "color": 0x5865F2,
-              "fields": [
-                {"name": "Repository", "value": os.environ["REPOSITORY"], "inline": True},
-                {"name": "Branch", "value": os.environ["BRANCH"], "inline": True},
-                {"name": "Commit", "value": os.environ["SHORT_SHA"][:7], "inline": True},
-                {"name": "Author", "value": os.environ["AUTHOR"][:1000], "inline": True}
-              ],
-              "footer": {"text": "Automatically posted when a commit is pushed"}
+              "color": 0xD4AF37,
+              "fields": fields,
+              "footer": {"text": "Tribulation Radio • Automated GitHub activity"},
+              "timestamp": None
             }]
           }
+
           req = urllib.request.Request(
             os.environ["DISCORD_WEBHOOK_URL"],
             data=json.dumps(payload).encode(),
             headers={
               "Content-Type": "application/json",
-              "User-Agent": "TribulationRadioGitHubUpdates/1.0 (https://github.com/dospatch/the-tribulation-radio)"
+              "User-Agent": "TribulationRadioGitHubUpdates/2.0 (https://github.com/dospatch/the-tribulation-radio)"
             },
             method="POST"
           )
           try:
             with urllib.request.urlopen(req) as response:
               print("Discord webhook status:", response.status)
+              print("Role mention configured:", bool(role_id))
           except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", errors="replace")
             print("Discord webhook rejected request.")
