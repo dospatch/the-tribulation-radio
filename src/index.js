@@ -560,6 +560,8 @@ client.on("interactionCreate", async interaction => {
       return;
     }
 
+    console.log("[Radio panel button] Received: " + interaction.customId + " from " + interaction.user.tag);
+
     if (interaction.customId === "radio_status") {
       const status = radio.getStatus();
 
@@ -598,7 +600,7 @@ client.on("interactionCreate", async interaction => {
             timestamp: new Date().toISOString()
           }
         ],
-        ephemeral: true
+        flags: 64
       });
     }
 
@@ -607,14 +609,14 @@ client.on("interactionCreate", async interaction => {
         return interaction.reply({
           content:
             "🔊 Join the configured **Tribulation Radio** voice channel to listen live.",
-          ephemeral: true
+          flags: 64
         });
       }
 
       return interaction.reply({
         content:
           "🔴 The radio voice channel has not been configured yet.",
-        ephemeral: true
+        flags: 64
       });
     }
 
@@ -622,7 +624,7 @@ client.on("interactionCreate", async interaction => {
       return interaction.reply({
         content:
           "🎶 To request a song, use **/request** and enter the song title and artist.",
-        ephemeral: true
+        flags: 64
       });
     }
   } catch (error) {
