@@ -64,7 +64,7 @@ radio.onTrackChange = async title => {
   const payload = {
     embeds: [{
       title: "🎶 TRIBULATION RADIO • NOW PLAYING",
-      description: "**" + cleanTitle.replace(/\\*/g, "\\\\*") + "**",
+      description: "**" + cleanTitle.replace(/\*/g, "\\*") + "**",
       fields: [
         { name: "📻 STATION", value: "Tribulation Radio • LIVE", inline: true },
         { name: "🎵 SOURCE", value: "Live stream metadata", inline: true }
