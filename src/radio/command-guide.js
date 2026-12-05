@@ -27,16 +27,16 @@ async function publishCommandGuide(guild, staffRole, botMember) {
       parent: informationCategory.id,
       topic: "Simple step-by-step instructions for using Tribulation Radio commands.",
       permissionOverwrites: [
-        { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.SendMessages, PermissionFlagsBits.SendMessagesInThreads] },
-        { id: staffRole.id, allow: [PermissionFlagsBits.SendMessages] },
-        { id: botMember.id, allow: [PermissionFlagsBits.SendMessages, PermissionFlagsBits.SendMessagesInThreads] }
+        { id: guild.roles.everyone.id, allow: [PermissionFlagsBits.ViewChannel], deny: [PermissionFlagsBits.SendMessages, PermissionFlagsBits.SendMessagesInThreads] },
+        { id: staffRole.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
+        { id: botMember.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.SendMessagesInThreads] }
       ],
       reason: "Create Tribulation Radio command guide"
     });
   } else {
     await channel.setTopic("Simple step-by-step instructions for using Tribulation Radio commands.").catch(() => {});
     await channel.permissionOverwrites.edit(guild.roles.everyone, {
-      SendMessages: false, SendMessagesInThreads: false
+      ViewChannel: true, SendMessages: false, SendMessagesInThreads: false
     }, { reason: "Keep command guide read-only for listeners" }).catch(() => {});
     await channel.permissionOverwrites.edit(staffRole, {
       SendMessages: true
