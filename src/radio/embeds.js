@@ -19,7 +19,7 @@ function liveButtons() {
 function liveEmbed() {
   return baseEmbed(LIVE_TITLE, LIVE_DESCRIPTION).addFields(
     { name: "🟢 STATUS", value: "**LIVE • 24/7**", inline: true },
-    { name: "🎵 NOW PLAYING", value: "Automatically updated", inline: true },
+    { name: "🎵 NOW PLAYING", value: "🔴 Live stream • Track title unavailable from source", inline: true },
     { name: "🎶 REQUESTS", value: "Use \`/request\`", inline: true }
   );
 }
