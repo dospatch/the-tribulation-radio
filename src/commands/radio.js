@@ -2,7 +2,8 @@ const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
 const fs = require("node:fs");
 const path = require("node:path");
 const config = require("../config");
-const { canControlRadio } = require("../permissions");\nconst { validatePlaybackUrl } = require("../radio/url-safety");
+const { canControlRadio } = require("../permissions");
+const { validatePlaybackUrl } = require("../radio/url-safety");
 const {
   announcementEmbed,
   panelEmbed,
@@ -209,8 +210,8 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
           ? "Added to the playback queue."
           : "Starting playback now.";
         return interaction.editReply(
-          "📤 **Pushed to Tribulation Radio!**\\n🎶 " + safeUrl +
-          "\\n" + detail + " The bot will join the configured voice channel."
+          "📤 **Pushed to Tribulation Radio!**\n🎶 " + safeUrl +
+          "\n" + detail + " The bot will join the configured voice channel."
         );
       } catch (error) {
         console.error("Radio URL push failed:", error.stack || error);
