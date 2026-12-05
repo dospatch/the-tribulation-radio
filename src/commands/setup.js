@@ -55,8 +55,6 @@ async function execute(interaction) {
       });
     }
 
-    // Existing channel visibility is intentionally preserved. Re-running setup
-    // only changes the specific posting permissions needed for read-only feeds.
     async function setPostingPermission(channel, target, permission, reason) {
       try {
         await channel.permissionOverwrites.edit(target, permission, { reason });
@@ -64,6 +62,36 @@ async function execute(interaction) {
         const warning = channel.name + ": " + (error.message || "permission update failed");
         warnings.push(warning);
         console.warn("[setup-radio] " + warning);
+      }
+    }
+
+    // Remove explicit posting grants from non-staff roles and members while
+    // retaining their channel visibility and message-history permissions.
+    async function normalizeReadOnlyPosting(channel) {
+      for (const overwrite of channel.permissionOverwrites.cache.values()) {
+        if (
+          overwrite.id === guild.roles.everyone.id ||
+          overwrite.id === staffRole.id ||
+          overwrite.id === botMember.id
+        ) continue;
+
+        const grantsPosting =
+          overwrite.allow.has(PermissionFlagsBits.SendMessages) ||
+          overwrite.allow.has(PermissionFlagsBits.SendMessagesInThreads);
+        if (!grantsPosting) continue;
+
+        const member = await guild.members.fetch(overwrite.id).catch(() => null);
+        const isStaffMember = Boolean(member?.roles.cache.has(staffRole.id));
+        await setPostingPermission(
+          channel,
+          overwrite.id,
+          isStaffMember
+            ? { SendMessages: true, SendMessagesInThreads: true }
+            : { SendMessages: false, SendMessagesInThreads: false },
+          isStaffMember
+            ? "Preserve staff member posting access"
+            : "Remove non-staff posting bypass from read-only radio feed"
+        );
       }
     }
 
@@ -115,6 +143,7 @@ async function execute(interaction) {
             { SendMessages: true, SendMessagesInThreads: true },
             "Allow Tribulation Radio bot to publish in radio feed"
           );
+          await normalizeReadOnlyPosting(channel);
         }
       }
 
@@ -172,35 +201,7 @@ async function execute(interaction) {
         { SendMessages: true, SendMessagesInThreads: true },
         "Allow bot to publish radio updates"
       );
-
-      // Discord's role/member overwrites can override @everyone's send deny.
-      // Clear posting allows from every non-staff overwrite while preserving
-      // each target's ViewChannel and ReadMessageHistory bits.
-      for (const overwrite of channel.permissionOverwrites.cache.values()) {
-        if (
-          overwrite.id === guild.roles.everyone.id ||
-          overwrite.id === staffRole.id ||
-          overwrite.id === botMember.id
-        ) continue;
-
-        const grantsPosting =
-          overwrite.allow.has(PermissionFlagsBits.SendMessages) ||
-          overwrite.allow.has(PermissionFlagsBits.SendMessagesInThreads);
-        if (!grantsPosting) continue;
-
-        const member = await guild.members.fetch(overwrite.id).catch(() => null);
-        const isStaffMember = Boolean(member?.roles.cache.has(staffRole.id));
-        await setPostingPermission(
-          channel,
-          overwrite.id,
-          isStaffMember
-            ? { SendMessages: true, SendMessagesInThreads: true }
-            : { SendMessages: false, SendMessagesInThreads: false },
-          isStaffMember
-            ? "Preserve staff member posting access"
-            : "Remove non-staff posting bypass from read-only radio feed"
-        );
-      }
+      await normalizeReadOnlyPosting(channel);
     }
 
     const nowPlaying = await textChannel("now-playing", "Live Tribulation Radio status and now-playing information.", true);
