@@ -671,9 +671,17 @@ client.on("interactionCreate", async interaction => {
 
       await interaction.deferReply({ flags: 64 });
       try {
-        config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
+        const stationStatus = station.getStatus();
+        // Use the local station endpoint only when actual audio files exist.
+        // Otherwise keep the configured public live stream (Radio Mast) so the
+        // listen button never switches a live broadcast to an empty local stream.
+        if (stationStatus.tracks > 0) {
+          if (!stationStatus.running) await station.start();
+          config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
+        } else {
+          config.streamUrl = "https://streams.radiomast.io/ref-128k-mp3-stereo";
+        }
         config.save();
-        if (!station.getStatus().running) await station.start();
         await radio.start();
         return interaction.editReply("🔊 **Tribulation Radio is connected and playing!** Join the configured voice channel to hear it.");
       } catch (error) {
