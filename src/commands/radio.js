@@ -92,6 +92,16 @@ const data = new SlashCommandBuilder()
       .setName("requests")
       .setDescription("View the current song request queue.")
   )
+  .addSubcommand(s =>
+    s
+      .setName("push")
+      .setDescription("Push a local music file to the voice channel and play it.")
+      .addStringOption(o =>
+        o.setName("song")
+          .setDescription("Music filename or song title from the station library.")
+          .setRequired(true)
+      )
+  )
   .addSubcommand(s => s.setName("skip").setDescription("Skip the currently playing URL song."))
   .addSubcommand(s => s.setName("queue").setDescription("Show current URL playback and upcoming links."))
   .addSubcommand(s => s.setName("clear").setDescription("Clear the upcoming URL queue."))
@@ -167,6 +177,44 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
       return interaction.editReply(
         "❌ Error: " + error.message
       );
+    }
+  }
+
+  if (subcommand === "push") {
+    const requested = interaction.options.getString("song", true).trim();
+    const musicDir = path.join(__dirname, "..", "..", "music");
+    const files = fs.existsSync(musicDir)
+      ? fs.readdirSync(musicDir, { withFileTypes: true })
+          .filter(entry => entry.isFile())
+          .map(entry => path.join(musicDir, entry.name))
+      : [];
+    const normalize = value => value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+    const wanted = normalize(requested);
+    const match = files.find(file => {
+      const name = normalize(path.basename(file, path.extname(file)));
+      return name && (name === wanted || name.includes(wanted) || wanted.includes(name));
+    });
+
+    if (!match) {
+      const available = files.map(file => path.basename(file)).slice(0, 20);
+      return interaction.reply({
+        content: "❌ I couldn't find **" + requested + "** in the station music library." +
+          (available.length ? "\\nFiles available: " + available.map(name => "`" + name + "`").join(", ") : "\\nThe music library is empty. Upload audio files to the `music/` folder first."),
+        ephemeral: true
+      });
+    }
+
+    await interaction.deferReply({ ephemeral: true });
+    try {
+      station.queueFile(match, "push");
+      if (!station.getStatus().running) await station.start();
+      config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
+      config.save();
+      await radio.start();
+      return interaction.editReply("📤 **Pushed to Tribulation Radio!** Playing **" + path.basename(match, path.extname(match)) + "** in the configured voice channel.");
+    } catch (error) {
+      console.error("Radio push command failed:", error.stack || error);
+      return interaction.editReply("❌ Push failed: " + error.message);
     }
   }
 
