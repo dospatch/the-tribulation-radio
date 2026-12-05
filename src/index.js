@@ -572,44 +572,80 @@ client.on("messageCreate", async message => {
   const targetChannelId = config.chatChannelId || config.requestChannelId;
   if (!targetChannelId || message.channelId !== targetChannelId) return;
 
-  const urls = message.content.match(/https?:\/\/[^\s<>]+/gi) || [];;
+  const urls = message.content.match(/https?:\\/\\/[^\\s<>]+/gi) || [];
   if (!urls.length) return;
 
-  // URL requests take over the station broadcast while the queue is active.
+  // Remember whether an operator had an active broadcast so a rejected
+  // member link cannot leave the station silenced.
+  const previousRadioRunning = radio.getStatus().running;
+  const previousStationRunning = station.getStatus().running;
+  const previousStreamUrl = config.streamUrl;
+
   radio.stop();
   station.stop();
   automation.stop();
 
+  async function restorePreviousBroadcast() {
+    const queue = urlMusicQueue.getQueue();
+    if (queue.current || queue.upcoming.length || !previousRadioRunning) return;
+
+    try {
+      if (previousStationRunning && station.getStatus().tracks > 0) {
+        await station.start();
+        automation.start();
+        config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
+      } else {
+        station.stop();
+        automation.stop();
+        config.streamUrl = previousStreamUrl ||
+          "https://streams.radiomast.io/ref-128k-mp3-stereo";
+      }
+      config.save();
+      await radio.start();
+      console.log("[Radio recovery] Restored prior broadcast after rejected member link.");
+    } catch (restoreError) {
+      console.error("[Radio recovery] Failed to restore prior broadcast:", restoreError.message);
+    }
+  }
+
   for (const rawUrl of urls.slice(0, 3)) {
     const url = rawUrl.replace(/[),.!?]+$/, "");
     try {
-      // Persist submitted Discord URLs into the website dashboard playlist library automatically.
-      const savedPlaylistUrls = Array.isArray(config.playlistUrls) ? config.playlistUrls : [];
-      if (!savedPlaylistUrls.includes(url)) {
-        config.playlistUrls = [...savedPlaylistUrls, url].slice(-20);
-        config.save();
-        console.log("Added Discord-submitted playlist URL to website dashboard library:", url);
-      }
-
+      // Listener submissions are transient queue requests. They are never
+      // copied into the trusted dashboard/startup playlist configuration.
       const result = await urlMusicQueue.enqueue(url, message.author.id);
       await message.channel.send({
         embeds: [{
           color: result.queued ? 0xF1C40F : 0x2ECC71,
           title: result.queued ? "🎶 TRIBULATION RADIO • LINK QUEUED" : "🎶 TRIBULATION RADIO • NOW PLAYING",
-          description: (result.queued ? "Your submitted link has been added to the radio queue." : "Your submitted link is being played on the radio now.") + "\n\n[Open submitted playlist / audio link](" + url + ")",
-          fields: [{ name: "Requested by", value: "<@" + message.author.id + ">", inline: true }, ...(result.queued ? [{ name: "Queue position", value: String(result.position), inline: true }] : [{ name: "Station", value: "Tribulation Radio • Live", inline: true }])],
+          description: (result.queued
+            ? "Your submitted link has been added to the radio queue."
+            : "Your submitted link is being played on the radio now.") +
+            "\\n\\n[Open submitted audio link](" + url + ")",
+          fields: [
+            { name: "Requested by", value: "<@" + message.author.id + ">", inline: true },
+            ...(result.queued
+              ? [{ name: "Queue position", value: String(result.position), inline: true }]
+              : [{ name: "Station", value: "Tribulation Radio • Live", inline: true }])
+          ],
           footer: { text: "Tribulation Radio • Auto link announcements" },
           timestamp: new Date().toISOString()
         }],
         allowedMentions: { users: [message.author.id] }
       }).catch(async () => {
-        await message.reply({ content: result.queued ? "🎵 Link queued (position " + result.position + ")." : "▶️ Your link is starting now.", allowedMentions: { repliedUser: false } });
+        await message.reply({
+          content: result.queued
+            ? "🎵 Link queued (position " + result.position + ")."
+            : "▶️ Your link is starting now.",
+          allowedMentions: { repliedUser: false }
+        });
       });
     } catch (error) {
       await message.reply({
         content: "⚠️ I couldn't queue that link: " + error.message,
         allowedMentions: { repliedUser: false }
       }).catch(() => {});
+      await restorePreviousBroadcast();
     }
   }
 });
