@@ -413,8 +413,8 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
       "**Radio stream:** " + streamHost,
       "**Station engine:** " + (stationStatus.running ? "🟢 Running" : "🔴 Stopped"),
       "**Local music library:** " + stationStatus.tracks + " tracks • " + stationStatus.listeners + " stream listeners",
-      "**URL queue:** " + (urlQueue.current ? "playing" : "idle") + " • " + urlQueue.upcoming.length + " upcoming,
-      "**Song requests:** " + pending + " pending • " + approved + " approved,
+      "**URL queue:** " + (urlQueue.current ? "playing" : "idle") + " • " + urlQueue.upcoming.length + " upcoming",
+      "**Song requests:** " + pending + " pending • " + approved + " approved",
       "**Volume:** " + voice.volume + "%"
     ];
     return interaction.reply({ content: "🩺 **TRIBULATION RADIO • DIAGNOSTICS**\\n\\n" + lines.join("\\n"), ephemeral: true });
