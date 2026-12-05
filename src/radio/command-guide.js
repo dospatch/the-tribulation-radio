@@ -39,10 +39,10 @@ async function publishCommandGuide(guild, staffRole, botMember) {
       ViewChannel: true, SendMessages: false, SendMessagesInThreads: false
     }, { reason: "Keep command guide read-only for listeners" }).catch(() => {});
     await channel.permissionOverwrites.edit(staffRole, {
-      SendMessages: true
+      ViewChannel: true, SendMessages: true
     }, { reason: "Allow Radio Staff to maintain command guide" }).catch(() => {});
     await channel.permissionOverwrites.edit(botMember, {
-      SendMessages: true, SendMessagesInThreads: true
+      ViewChannel: true, SendMessages: true, SendMessagesInThreads: true
     }, { reason: "Allow bot to publish command guide" }).catch(() => {});
   }
 
@@ -56,8 +56,8 @@ async function publishCommandGuide(guild, staffRole, botMember) {
       { name: "📥 3) VIEW REQUESTS — /radio requests and /radio queue", value: "Use /radio requests to see recent requests and their status (pending, approved, rejected, or played). Use /radio queue to see URL-based audio currently playing and what is waiting next.", inline: false },
       { name: "🩺 4) CHECK HEALTH — /radio diagnose", value: "Use /radio diagnose to check the bot, voice connection, audio player, station engine, stream, local music library, playback queue, and pending/approved song requests. If something looks offline, tell Radio Staff.", inline: false },
       { name: "🛡️ 5) STAFF: APPROVE OR REJECT REQUESTS", value: "Open #song-requests and find a request marked Pending Approval. Click Approve to approve it or Reject to decline it. Only Radio Staff, people with Manage Server, or Administrators can use these buttons. If the request is a supported audio URL, the bot validates it before adding it to playback. If it is a song title, the station needs a matching audio file in its music library to add it to rotation. The requester is notified when staff makes a decision.", inline: false },
-      { name: "🎛️ 6) STAFF: STATION CONTROLS", value: "/radio start starts broadcasting. /radio stop stops it. /radio restart restarts it. /radio volume level changes volume from 0–100. /radio push song plays a station library file or supported link. /radio skip skips the current URL track. /radio pause and /radio resume pause/resume URL playback. /radio clear clears upcoming URL tracks. These controls require Radio Staff, Manage Server, or Administrator.", inline: false },
-      { name: "📢 7) STAFF: ANNOUNCEMENTS AND SETUP", value: "/radio announce title message posts a station announcement. /radio update title message posts an official station update. /radio panel posts the station panel. /setup-radio creates or reuses station channels and sets up the station (server managers only). /help shows a quick command summary.", inline: false },
+      { name: "🎛️ 6) STAFF: STATION CONTROLS", value: "/radio start starts broadcasting. /radio stop stops it. /radio restart restarts it. /radio volume level changes volume from 0–100. /radio push song plays a station library file or supported link. /radio skip skips the current URL track. /radio pause and /radio resume pause/resume URL playback. /radio clear clears upcoming URL tracks. These controls require Radio Staff, Manage Server, or Administrator. Staff can also use /radio stream url to save a direct station stream link, then /radio start.", inline: false },
+      { name: "📢 7) STAFF: ANNOUNCEMENTS AND SETUP", value: "/radio announce title message posts a station announcement. /radio update title message posts an official station update. /radio panel posts the station panel. /radio approve id and /radio reject id can moderate requests by their ID if button moderation is unavailable. /setup-radio creates or reuses station channels and sets up the station (server managers only). /help shows a quick command summary.", inline: false },
       { name: "🔊 8) LISTEN LIVE", value: "Join the Tribulation Radio voice channel to hear the station. Use #radio-chat for community conversation. Please keep song requests in #song-requests and wait for staff approval.", inline: false }
     ],
     footer: { text: "Tribulation Radio • Clear instructions for listeners and Radio Staff" },
