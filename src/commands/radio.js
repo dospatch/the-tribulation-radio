@@ -512,8 +512,11 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
         const queueNotice = (config.statusChannelId && interaction.guild.channels.cache.get(config.statusChannelId)) ||
           (config.chatChannelId && interaction.guild.channels.cache.get(config.chatChannelId));
         if (queueNotice?.isTextBased()) {
-          await queueNotice.send("📥 **Song request added to Tribulation Radio rotation:** 🎵 **" +
-            request.song + "** • Requested by <@" + request.userId + ">").catch(() => {});
+          await queueNotice.send({
+            content: "📥 **Song request added to Tribulation Radio rotation:** 🎵 **" +
+              request.song + "** • Requested by <@" + request.userId + ">",
+            allowedMentions: { parse: [], users: [] }
+          }.catch(() => {});
         }
         return interaction.reply({ content: "✅ Request approved and queued for rotation.\\n🎵 **" + request.song + "**", ephemeral: true });
       }
