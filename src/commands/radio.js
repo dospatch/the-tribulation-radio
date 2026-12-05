@@ -77,6 +77,13 @@ const data = new SlashCommandBuilder()
   )
   .addSubcommand(s =>
     s
+      .setName("update")
+      .setDescription("Post a radio changelog/update and ping the update role.")
+      .addStringOption(o => o.setName("title").setDescription("Update title.").setRequired(true))
+      .addStringOption(o => o.setName("message").setDescription("Update details.").setRequired(true))
+  )
+  .addSubcommand(s =>
+    s
       .setName("panel")
       .setDescription("Post the Tribulation Radio information panel.")
   )
@@ -117,10 +124,15 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
     });
   }
 
-  const announcementChannel = interaction.guild.channels.cache.find(
-    ch =>
-      ch.name === "radio-announcements" &&
-      ch.isTextBased()
+  const announcementChannel = (config.announcementChannelId
+    ? interaction.guild.channels.cache.get(config.announcementChannelId)
+    : null) || interaction.guild.channels.cache.find(
+    ch => ch.name === "radio-announcements" && ch.isTextBased()
+  );
+  const updatesChannel = (config.updatesChannelId
+    ? interaction.guild.channels.cache.get(config.updatesChannelId)
+    : null) || interaction.guild.channels.cache.find(
+    ch => ch.name === "radio-updates" && ch.isTextBased()
   );
 
   if (subcommand === "start") {
@@ -275,6 +287,21 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
         "📢 Your radio announcement was posted.",
       ephemeral: true
     });
+  }
+
+  if (subcommand === "update") {
+    if (!updatesChannel || !updatesChannel.isTextBased()) {
+      return interaction.reply({ content: "❌ I could not find the configured #radio-updates channel.", ephemeral: true });
+    }
+    const title = interaction.options.getString("title", true);
+    const message = interaction.options.getString("message", true);
+    const rolePing = config.updateRoleId ? "<@&" + config.updateRoleId + ">" : "";
+    await updatesChannel.send({
+      content: rolePing,
+      embeds: [announcementEmbed("📢 " + title, message)],
+      allowedMentions: { roles: config.updateRoleId ? [config.updateRoleId] : [] }
+    });
+    return interaction.reply({ content: "📢 Radio update posted to #radio-updates.", ephemeral: true });
   }
 
   if (subcommand === "queue") {
