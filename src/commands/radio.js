@@ -404,11 +404,11 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
     const next = q.upcoming.length
       ? q.upcoming.slice(0, 10).map((item, i) =>
           (i + 1) + ". **" + String(item.title || item.url).slice(0, 180) + "** • <@" + item.requester + ">"
-        ).join("\\n")
+        ).join("\n")
       : "Queue is empty.";
     return interaction.reply({
-      content: "🎶 **TRIBULATION RADIO • PLAYBACK QUEUE**\\n" + current +
-        "\\n\\n**📥 UP NEXT (" + q.upcoming.length + "):**\\n" + next,
+      content: "🎶 **TRIBULATION RADIO • PLAYBACK QUEUE**\n" + current +
+        "\n\n**📥 UP NEXT (" + q.upcoming.length + "):**\n" + next,
       ephemeral: true
     });
   }
