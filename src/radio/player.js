@@ -25,8 +25,11 @@ class RadioPlayer {
       behaviors: { noSubscriber: NoSubscriberBehavior.Play }
     });
 
+    // Idle can fire briefly while FFmpeg is opening a live stream. Do not
+    // kill/relaunch FFmpeg from this event; its close/error handlers below
+    // already own recovery and prevent a startup restart loop.
     this.player.on(AudioPlayerStatus.Idle, () => {
-      if (this.running) this.restartSoon();
+      console.log("[Radio player] Idle (waiting for stream audio)");
     });
 
     this.player.on("error", error => {
