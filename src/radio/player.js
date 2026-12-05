@@ -8,6 +8,7 @@ const {
   VoiceConnectionStatus,
   entersState
 } = require("@discordjs/voice");
+const { Readable } = require("node:stream");
 
 class RadioPlayer {
   constructor(client, config) {
@@ -16,6 +17,7 @@ class RadioPlayer {
     this.connection = null;
     this.running = false;
     this.restarting = false;
+    this.fetchController = null;
 
     this.player = createAudioPlayer({
       behaviors: { noSubscriber: NoSubscriberBehavior.Play }
@@ -66,30 +68,51 @@ class RadioPlayer {
     }
 
     this.connection.subscribe(this.player);
-    this.startStream();
+    await this.startStream();
     return channel;
   }
 
-  startStream() {
+  async startStream() {
     if (!this.running || !this.config.streamUrl) return;
 
-    console.log("Starting direct radio stream resource:", this.config.streamUrl);
+    try {
+      this.fetchController?.abort();
+      this.fetchController = new AbortController();
+      console.log("Fetching radio stream:", this.config.streamUrl);
 
-    // Let discord.js voice create its own FFmpeg/transcoding pipeline for the
-    // HTTP(S) stream. Avoid the ffmpeg-static subprocess, which was exiting
-    // immediately before producing audio on the Render host.
-    const resource = createAudioResource(this.config.streamUrl, {
-      inputType: StreamType.Arbitrary,
-      inlineVolume: true
-    });
+      const response = await fetch(this.config.streamUrl, {
+        headers: { "User-Agent": "TribulationRadio/1.0" },
+        redirect: "follow",
+        signal: this.fetchController.signal
+      });
 
-    if (resource.volume) resource.volume.setVolume(Number(this.config.volume || 100) / 100);
-    this.player.play(resource);
+      if (!response.ok || !response.body) {
+        throw new Error("Stream HTTP response: " + response.status + " " + response.statusText);
+      }
+
+      console.log("[Radio stream] HTTP", response.status, "content-type:", response.headers.get("content-type") || "unknown");
+
+      const nodeStream = Readable.fromWeb(response.body);
+      const resource = createAudioResource(nodeStream, {
+        inputType: StreamType.Arbitrary,
+        inlineVolume: true
+      });
+
+      if (resource.volume) resource.volume.setVolume(Number(this.config.volume || 100) / 100);
+      this.player.play(resource);
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        console.error("[Radio stream] Fetch/playback failed:", error.message);
+        if (this.running) this.restartSoon();
+      }
+    }
   }
 
   stop() {
     this.running = false;
     this.restarting = false;
+    this.fetchController?.abort();
+    this.fetchController = null;
     this.player.stop(true);
     if (this.connection) {
       this.connection.destroy();
@@ -116,7 +139,7 @@ class RadioPlayer {
           this.connection = null;
           await this.start();
         } else {
-          this.startStream();
+          await this.startStream();
         }
       } catch (error) {
         console.error("Radio reconnect failed:", error.message);
