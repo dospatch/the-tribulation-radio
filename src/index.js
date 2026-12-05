@@ -400,6 +400,10 @@ client.once("ready", async () => {
   console.log("Logged in as " + client.user.tag);
   console.log("==============================================");
 
+  automation.channels.announcement = config.announcementChannelId
+    ? await client.channels.fetch(config.announcementChannelId).catch(() => null)
+    : null;
+
   client.user.setPresence({
     activities: [
       {
