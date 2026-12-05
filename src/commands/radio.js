@@ -104,6 +104,7 @@ const data = new SlashCommandBuilder()
   )
   .addSubcommand(s => s.setName("skip").setDescription("Skip the currently playing URL song."))
   .addSubcommand(s => s.setName("queue").setDescription("Show current URL playback and upcoming links."))
+  .addSubcommand(s => s.setName("diagnose").setDescription("Check radio voice, playback, station, and queue health."))
   .addSubcommand(s => s.setName("clear").setDescription("Clear the upcoming URL queue."))
   .addSubcommand(s => s.setName("pause").setDescription("Pause URL music playback."))
   .addSubcommand(s => s.setName("resume").setDescription("Resume URL music playback."))
@@ -124,7 +125,7 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
   const subcommand = interaction.options.getSubcommand();
 
   if (
-    !["status", "requests", "queue"].includes(subcommand) &&
+    !["status", "requests", "queue", "diagnose"].includes(subcommand) &&
     !canControlRadio(interaction, config)
   ) {
     return interaction.reply({
@@ -395,6 +396,28 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
   if (subcommand === "resume") {
     urlMusicQueue?.resume();
     return interaction.reply({ content: "▶️ URL playback resumed.", ephemeral: true });
+  }
+
+  if (subcommand === "diagnose") {
+    const voice = radio.getStatus();
+    const stationStatus = station.getStatus();
+    const urlQueue = urlMusicQueue?.getQueue() || { current: null, upcoming: [], count: 0 };
+    const pending = requestQueue?.pending().length || 0;
+    const approved = requestQueue?.approved().length || 0;
+    const streamHost = (() => { try { return new URL(config.streamUrl).host; } catch { return "not configured"; } })();
+    const lines = [
+      "**Discord bot:** " + (interaction.client.isReady() ? "🟢 Online" : "🔴 Not ready"),
+      "**Voice connection:** " + voice.connectionState + (voice.connected ? " 🟢" : " 🔴"),
+      "**Audio player:** " + voice.playerState,
+      "**Voice channel:** " + (config.voiceChannelId ? "<#" + config.voiceChannelId + ">" : "not configured"),
+      "**Radio stream:** " + streamHost,
+      "**Station engine:** " + (stationStatus.running ? "🟢 Running" : "🔴 Stopped"),
+      "**Local music library:** " + stationStatus.tracks + " tracks • " + stationStatus.listeners + " stream listeners,
+      "**URL queue:** " + (urlQueue.current ? "playing" : "idle") + " • " + urlQueue.upcoming.length + " upcoming,
+      "**Song requests:** " + pending + " pending • " + approved + " approved,
+      "**Volume:** " + voice.volume + "%"
+    ];
+    return interaction.reply({ content: "🩺 **TRIBULATION RADIO • DIAGNOSTICS**\\n\\n" + lines.join("\\n"), ephemeral: true });
   }
 
   if (subcommand === "requests") {
