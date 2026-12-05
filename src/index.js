@@ -45,6 +45,52 @@ const station = new StationEngine({
 
 const discordRest = new REST({ version: "10" }).setToken(config.token);
 
+// Publish real song/playlist metadata received from the station's ICY stream.
+// Edit one persistent Now Playing post rather than flooding the channel.
+let lastExternalTrackTitle = "";
+radio.onTrackChange = async title => {
+  const cleanTitle = String(title || "").trim().slice(0, 240);
+  if (!cleanTitle || cleanTitle === lastExternalTrackTitle) return;
+  lastExternalTrackTitle = cleanTitle;
+
+  const channel = config.statusChannelId
+    ? await client.channels.fetch(config.statusChannelId).catch(() => null)
+    : null;
+  if (!channel?.isTextBased()) {
+    console.warn("[Radio metadata] Now Playing channel is not configured or unavailable.");
+    return;
+  }
+
+  const payload = {
+    embeds: [{
+      title: "🎶 TRIBULATION RADIO • NOW PLAYING",
+      description: "**" + cleanTitle.replace(/\\*/g, "\\\\*") + "**",
+      fields: [
+        { name: "📻 STATION", value: "Tribulation Radio • LIVE", inline: true },
+        { name: "🎵 SOURCE", value: "Live stream metadata", inline: true }
+      ],
+      footer: { text: "This post updates automatically when the song changes." },
+      timestamp: new Date().toISOString()
+    }]
+  };
+
+  try {
+    let message = config.nowPlayingMessageId
+      ? await channel.messages.fetch(config.nowPlayingMessageId).catch(() => null)
+      : null;
+    if (message) {
+      await message.edit(payload);
+    } else {
+      message = await channel.send(payload);
+      config.nowPlayingMessageId = message.id;
+      config.save();
+    }
+    console.log("[Radio metadata] Now Playing message updated:", cleanTitle);
+  } catch (error) {
+    console.error("[Radio metadata] Could not update Now Playing post:", error.message);
+  }
+};
+
 station.onTrackStart = async track => {
   if (track.type === "request") {
     const request = requestQueue.findApprovedBySong(track.title);
