@@ -516,7 +516,7 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
             content: "📥 **Song request added to Tribulation Radio rotation:** 🎵 **" +
               request.song + "** • Requested by <@" + request.userId + ">",
             allowedMentions: { parse: [], users: [] }
-          }.catch(() => {});
+          }).catch(() => {});
         }
         return interaction.reply({ content: "✅ Request approved and queued for rotation.\\n🎵 **" + request.song + "**", ephemeral: true });
       }
