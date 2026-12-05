@@ -172,6 +172,35 @@ async function execute(interaction) {
         { SendMessages: true, SendMessagesInThreads: true },
         "Allow bot to publish radio updates"
       );
+
+      // Discord's role/member overwrites can override @everyone's send deny.
+      // Clear posting allows from every non-staff overwrite while preserving
+      // each target's ViewChannel and ReadMessageHistory bits.
+      for (const overwrite of channel.permissionOverwrites.cache.values()) {
+        if (
+          overwrite.id === guild.roles.everyone.id ||
+          overwrite.id === staffRole.id ||
+          overwrite.id === botMember.id
+        ) continue;
+
+        const grantsPosting =
+          overwrite.allow.has(PermissionFlagsBits.SendMessages) ||
+          overwrite.allow.has(PermissionFlagsBits.SendMessagesInThreads);
+        if (!grantsPosting) continue;
+
+        const member = await guild.members.fetch(overwrite.id).catch(() => null);
+        const isStaffMember = Boolean(member?.roles.cache.has(staffRole.id));
+        await setPostingPermission(
+          channel,
+          overwrite.id,
+          isStaffMember
+            ? { SendMessages: true, SendMessagesInThreads: true }
+            : { SendMessages: false, SendMessagesInThreads: false },
+          isStaffMember
+            ? "Preserve staff member posting access"
+            : "Remove non-staff posting bypass from read-only radio feed"
+        );
+      }
     }
 
     const nowPlaying = await textChannel("now-playing", "Live Tribulation Radio status and now-playing information.", true);
