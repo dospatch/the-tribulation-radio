@@ -1,4 +1,4 @@
-name: Tribulation Radio — Discord GitHub Announcements
+name: Tribulation Radio — Discord GitHub Announcements & Releases
 
 on:
   push:
@@ -6,11 +6,57 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  announce:
+  release:
+    name: Create automatic versioned release
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release_url: ${{ steps.publish.outputs.url }}
+    steps:
+      - name: Checkout repository and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Calculate next patch version
+        id: version
+        shell: bash
+        run: |
+          git fetch --tags --force
+          latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | head -n 1)
+          if [ -z "$latest" ]; then
+            next="v1.0.0"
+          else
+            version="${latest#v}"
+            IFS='.' read -r major minor patch <<< "$version"
+            next="v${major}.${minor}.$((patch + 1))"
+          fi
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+          echo "Creating release $next"
+      - name: Publish GitHub Release
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          gh release create "$VERSION"             --title "Tribulation Radio $VERSION"             --notes "## Tribulation Radio $VERSION
+
+          **What's changed**
+          - $COMMIT_MESSAGE
+
+          **Commit:** ${GITHUB_SHA}
+          **Branch:** ${GITHUB_REF_NAME}
+
+          Automated release published from the main branch."
+          echo "url=$(gh release view "$VERSION" --json url --jq .url)" >> "$GITHUB_OUTPUT"
+
+  announce:
+    name: Post update to Discord
+    runs-on: ubuntu-latest
+    needs: release
     steps:
       - name: Publish polished commit announcement to Discord
         env:
@@ -22,7 +68,8 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           BRANCH: ${{ github.ref_name }}
           SHORT_SHA: ${{ github.sha }}
-          COMMIT_COUNT: ${{ github.event.size }}
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+          RELEASE_URL: ${{ needs.release.outputs.release_url }}
           COMPARE_URL: ${{ github.event.compare }}
         run: |
           if [ -z "$DISCORD_WEBHOOK_URL" ]; then
@@ -33,35 +80,31 @@ jobs:
           import json, os, urllib.request, urllib.error
 
           role_id = os.environ.get("DISCORD_ROLE_ID", "").strip()
-          content = f"<@&{role_id}> 📣 **A new Tribulation Radio update is live!**" if role_id else "📣 **A new Tribulation Radio update is live!**"
+          content = f"<@&{role_id}> 📣 **Tribulation Radio update released!**" if role_id else "📣 **Tribulation Radio update released!**"
 
-          message = os.environ.get("COMMIT_MESSAGE", "Repository update").strip()
-          if not message:
-            message = "Repository update"
-
+          message = os.environ.get("COMMIT_MESSAGE", "Repository update").strip() or "Repository update"
           fields = [
+            {"name": "🚀 Release Version", "value": f"[{os.environ['RELEASE_VERSION']}]({os.environ['RELEASE_URL']})", "inline": True},
             {"name": "📦 Repository", "value": f"`{os.environ['REPOSITORY']}`", "inline": True},
             {"name": "🌿 Branch", "value": f"`{os.environ['BRANCH']}`", "inline": True},
             {"name": "🔖 Commit", "value": f"[`{os.environ['SHORT_SHA'][:7]}`]({os.environ['COMMIT_URL']})", "inline": True},
             {"name": "👨‍💻 Author", "value": os.environ.get("AUTHOR", "Unknown")[:1000], "inline": True},
           ]
-
           compare_url = os.environ.get("COMPARE_URL", "").strip()
           if compare_url:
-            fields.append({"name": "🧾 Changes", "value": f"[View full commit comparison]({compare_url})", "inline": False})
+            fields.append({"name": "🧾 Changes", "value": f"[View commit comparison]({compare_url})", "inline": False})
 
           payload = {
-            "username": "📻 Tribulation Radio • Updates",
+            "username": "📻 Tribulation Radio • Releases",
             "content": content,
             "allowed_mentions": {"parse": [], "roles": [role_id] if role_id else []},
             "embeds": [{
-              "title": "🚀 Tribulation Radio — Repository Update",
-              "description": f"**{message[:4000]}**\n\nThe project repository has been updated. Open the commit to review the changes.",
-              "url": os.environ["COMMIT_URL"],
+              "title": f"🎉 Tribulation Radio — {os.environ['RELEASE_VERSION']}",
+              "description": f"**{message[:4000]}**\n\nA new version is published. Check the release notes and commit.",
+              "url": os.environ["RELEASE_URL"],
               "color": 0xD4AF37,
               "fields": fields,
-              "footer": {"text": "Tribulation Radio • Automated GitHub activity"},
-              "timestamp": None
+              "footer": {"text": "Tribulation Radio • Automatic version releases"},
             }]
           }
 
@@ -70,7 +113,7 @@ jobs:
             data=json.dumps(payload).encode(),
             headers={
               "Content-Type": "application/json",
-              "User-Agent": "TribulationRadioGitHubUpdates/2.0 (https://github.com/dospatch/the-tribulation-radio)"
+              "User-Agent": "TribulationRadioGitHubUpdates/3.0 (https://github.com/dospatch/the-tribulation-radio)"
             },
             method="POST"
           )
@@ -78,6 +121,7 @@ jobs:
             with urllib.request.urlopen(req) as response:
               print("Discord webhook status:", response.status)
               print("Role mention configured:", bool(role_id))
+              print("Release version:", os.environ["RELEASE_VERSION"])
           except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", errors="replace")
             print("Discord webhook rejected request.")
