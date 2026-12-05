@@ -82,8 +82,6 @@ const data = new SlashCommandBuilder()
   )
   .addSubcommand(s =>
     s
-  .addSubcommand(s =>
-    s
       .setName("requests")
       .setDescription("View the current song request queue.")
   )
