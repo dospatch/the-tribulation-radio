@@ -57,7 +57,6 @@ class UrlMusicQueue {
       const child = ytdlp.exec(this.current.url, {
         format: "bestaudio/best",
         output: "-",
-        noPlaylist: true,
         quiet: true,
         noWarnings: true
       });
