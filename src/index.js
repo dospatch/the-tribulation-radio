@@ -489,7 +489,8 @@ client.on("interactionCreate", async interaction => {
           radio,
           station,
           webPort,
-          requestQueue
+          requestQueue,
+          urlMusicQueue
         );
       } else if (interaction.commandName === "request") {
         await require("./commands/request").execute(
