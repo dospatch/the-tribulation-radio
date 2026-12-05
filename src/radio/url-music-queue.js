@@ -67,15 +67,22 @@ class UrlMusicQueue {
   }
 
   async enqueue(url, requester) {
-    let parsed;
-    try { parsed = new URL(url); } catch { throw new Error("That link is not a valid URL."); }
-    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Only http/https links are accepted.");
+    const { validatePlaybackUrl } = require("./url-safety");
+    const safeUrl = await validatePlaybackUrl(url);
 
-    let tracks = [{ url: parsed.toString(), title: parsed.hostname + parsed.pathname }];
-    if ((/youtube\\.com$/i.test(parsed.hostname) || /youtube\\.com$/i.test(parsed.hostname.replace(/^www\\./i, ""))) && parsed.searchParams.has("list")) {
-      tracks = await this.resolvePlaylist(parsed.toString());
+    let tracks = [{ url: safeUrl, title: new URL(safeUrl).hostname + new URL(safeUrl).pathname }];
+    const parsed = new URL(safeUrl);
+    if ((parsed.hostname === "youtube.com" || parsed.hostname.endsWith(".youtube.com") ||
+         parsed.hostname === "youtu.be") && parsed.searchParams.has("list")) {
+      tracks = await this.resolvePlaylist(safeUrl);
       if (!tracks.length) throw new Error("That playlist is empty or its tracks are unavailable.");
       tracks = tracks.slice(0, 100);
+
+      // Validate every resolved playlist entry before adding any of them.
+      tracks = await Promise.all(tracks.map(async track => ({
+        ...track,
+        url: await validatePlaybackUrl(track.url)
+      })));
     }
 
     this.stopped = false;
