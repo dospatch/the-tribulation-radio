@@ -153,7 +153,9 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
     try {
       // Broadcast the configured external stream directly. Do not replace it
       // with the local station endpoint, which requires files in music/.
-      if (!config.streamUrl) {
+      // Replace stale localhost stream URLs (the empty local station endpoint)
+      // with the station's configured public live stream.
+      if (!config.streamUrl || /^(https?:\/\/)?(127\.0\.0\.1|localhost)(:\d+)?\/stream/i.test(config.streamUrl)) {
         config.streamUrl = "https://streams.radiomast.io/ref-128k-mp3-stereo";
         config.save();
       }
@@ -266,7 +268,7 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
 
     try {
       // Restart the configured external live stream directly; the local station engine needs uploaded files.
-      if (!config.streamUrl) {
+      if (!config.streamUrl || /^(https?:\/\/)?(127\.0\.0\.1|localhost)(:\d+)?\/stream/i.test(config.streamUrl)) {
         config.streamUrl = "https://streams.radiomast.io/ref-128k-mp3-stereo";
       }
       config.save();
