@@ -1,0 +1,125 @@
+const { joinVoiceChannel, createAudioPlayer, createAudioResource, AudioPlayerStatus, NoSubscriberBehavior, StreamType, VoiceConnectionStatus, entersState } = require("@discordjs/voice");
+const ytdlp = require("youtube-dl-exec");
+
+class UrlMusicQueue {
+  constructor(client, config) {
+    this.client = client;
+    this.config = config;
+    this.items = [];
+    this.current = null;
+    this.connection = null;
+    this.player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Play } });
+    this.process = null;
+    this.busy = false;
+
+    this.player.on(AudioPlayerStatus.Idle, () => {
+      this.cleanupProcess();
+      this.playNext();
+    });
+    this.player.on("error", error => {
+      console.error("URL music playback error:", error.message);
+      this.cleanupProcess();
+      this.playNext();
+    });
+  }
+
+  async enqueue(url, requester) {
+    let parsed;
+    try { parsed = new URL(url); } catch { throw new Error("That link is not a valid URL."); }
+    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Only http/https links are accepted.");
+    const item = { url: parsed.toString(), requester, title: parsed.hostname + parsed.pathname };
+    this.items.push(item);
+    if (!this.current && !this.busy) await this.playNext();
+    return { item, position: this.current ? this.items.length : 0, queued: Boolean(this.current) };
+  }
+
+  async ensureConnection() {
+    const id = this.config.voiceChannelId;
+    if (!id) throw new Error("Radio voice channel is not configured. Use the dashboard to set it.");
+    const channel = await this.client.channels.fetch(id);
+    if (!channel || !channel.isVoiceBased()) throw new Error("Configured channel is not a voice channel.");
+    if (!this.connection || this.connection.state.status === VoiceConnectionStatus.Destroyed) {
+      this.connection = joinVoiceChannel({ channelId: channel.id, guildId: channel.guild.id, adapterCreator: channel.guild.voiceAdapterCreator, selfDeaf: true, selfMute: false });
+      await entersState(this.connection, VoiceConnectionStatus.Ready, 20000);
+    }
+    this.connection.subscribe(this.player);
+  }
+
+  async playNext() {
+    if (this.busy || !this.items.length) {
+      if (!this.items.length) this.current = null;
+      return;
+    }
+    this.busy = true;
+    this.current = this.items.shift();
+    try {
+      await this.ensureConnection();
+      const child = ytdlp.exec(this.current.url, {
+        format: "bestaudio/best",
+        output: "-",
+        noPlaylist: true,
+        quiet: true,
+        noWarnings: true
+      });
+      this.process = child;
+      const resource = createAudioResource(child.stdout, { inputType: StreamType.Arbitrary, inlineVolume: true });
+      if (resource.volume) resource.volume.setVolume(Math.min(1, Math.max(0, Number(this.config.volume || 80) / 100)));
+      this.player.play(resource);
+      console.log("Tribulation Radio URL playback:", this.current.url);
+      this.announce("🎶 **Now playing**\n" + this.current.url + "\nRequested by <@" + this.current.requester + ">").catch(() => {});
+      child.stderr?.on("data", chunk => console.error("yt-dlp:", chunk.toString().trim()));
+      child.on("error", error => console.error("yt-dlp process error:", error.message));
+      child.on("close", code => {
+        if (code && this.current) console.error("yt-dlp ended with code", code);
+      });
+    } catch (error) {
+      console.error("Unable to play submitted URL:", error.message);
+      this.announce("⚠️ Could not play that link. It may be unsupported, unavailable, or restricted.").catch(() => {});
+      this.cleanupProcess();
+      this.current = null;
+      this.busy = false;
+      return this.playNext();
+    }
+    this.busy = false;
+  }
+
+  cleanupProcess() {
+    if (this.process) {
+      try { this.process.kill("SIGKILL"); } catch {}
+      this.process = null;
+    }
+    this.current = null;
+    this.busy = false;
+  }
+
+  async announce(message) {
+    const id = this.config.statusChannelId || this.config.chatChannelId;
+    if (!id) return;
+    const channel = await this.client.channels.fetch(id).catch(() => null);
+    if (channel?.isTextBased()) await channel.send({ content: message, allowedMentions: { parse: [] } }).catch(() => {});
+  }
+
+  getQueue() {
+    return { current: this.current, upcoming: this.items.slice(0, 10), count: this.items.length };
+  }
+
+  skip() {
+    if (this.current) this.player.stop(true);
+  }
+
+  clear() {
+    this.items = [];
+  }
+
+  stop() {
+    this.items = [];
+    this.player.stop(true);
+    this.cleanupProcess();
+    if (this.connection) {
+      try { this.connection.destroy(); } catch {}
+      this.connection = null;
+    }
+  }
+}
+
+module.exports = UrlMusicQueue;
