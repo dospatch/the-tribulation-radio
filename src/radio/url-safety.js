@@ -15,7 +15,7 @@ const ALLOWED_HOSTS = [
 ];
 
 function hostAllowed(hostname) {
-  const host = hostname.toLowerCase().replace(/\\.$/, "");
+  const host = hostname.toLowerCase().replace(/\.$/, "");
   return ALLOWED_HOSTS.some(domain => host === domain || host.endsWith("." + domain));
 }
 
@@ -38,7 +38,7 @@ function isPublicIPv6(address) {
   if (value === "::" || value === "::1") return false;
   if (value.startsWith("fc") || value.startsWith("fd") || value.startsWith("ff")) return false;
   if (value.startsWith("fe8") || value.startsWith("fe9") ||
-      value.startsWith("fea") || value.startsWith("feb")) return false;
+      value.startsWith("fea") || value.startsWith("feb") || value.startsWith("fec")) return false;
   if (value.startsWith("::ffff:")) {
     const mapped = value.slice(7);
     if (net.isIPv4(mapped)) return isPublicIPv4(mapped);
@@ -54,6 +54,10 @@ function isPublicIPv6(address) {
     }
     return false;
   }
+
+  // Only global-unicast IPv6 (2000::/3) is accepted; exclude documentation space.
+  if (!(value.startsWith("2") || value.startsWith("3"))) return false;
+  if (value.startsWith("2001:db8")) return false;
   return true;
 }
 
