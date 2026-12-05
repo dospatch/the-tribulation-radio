@@ -44,7 +44,7 @@ class UrlMusicQueue {
           const entries = Array.isArray(info.entries) ? info.entries : [info];
           const tracks = entries.filter(entry => entry && (entry.id || entry.url || entry.webpage_url)).map(entry => {
             let videoUrl = entry.webpage_url || entry.original_url || entry.url;
-            if (videoUrl && !/^https?:\\/\\//i.test(videoUrl) && entry.id && /youtube/i.test(entry.extractor_key || entry.extractor || info.extractor_key || "")) {
+            if (videoUrl && !videoUrl.startsWith("http://") && !videoUrl.startsWith("https://") && entry.id && String(entry.extractor_key || entry.extractor || info.extractor_key || "").toLowerCase().includes("youtube")) {
               videoUrl = "https://www.youtube.com/watch?v=" + entry.id;
             }
             return { url: videoUrl, title: entry.title || entry.id || videoUrl };
