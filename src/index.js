@@ -1,7 +1,9 @@
 const {
   Client,
   GatewayIntentBits,
-  ActivityType
+  ActivityType,
+  REST,
+  Routes
 } = require("discord.js");
 
 const http = require("node:http");
@@ -420,6 +422,24 @@ client.on("invalidated", () => {
 });
 
 client.once("ready", async () => {
+  // Register guild slash commands automatically on every successful bot startup.
+  try {
+    if (!config.clientId || !config.guildId) {
+      console.warn("[Slash commands] CLIENT_ID or GUILD_ID is missing; commands cannot be registered.");
+    } else {
+      const commands = [
+        require("./commands/radio").data.toJSON(),
+        require("./commands/request").data.toJSON(),
+        require("./commands/setup").data.toJSON()
+      ];
+      const rest = new REST({ version: "10" }).setToken(config.token);
+      await rest.put(Routes.applicationGuildCommands(config.clientId, config.guildId), { body: commands });
+      console.log("[Slash commands] Registered: " + commands.map(command => "/" + command.name).join(", "));
+    }
+  } catch (error) {
+    console.error("[Slash commands] Registration failed:", error?.stack || error);
+  }
+
   console.log("==============================================");
   console.log("TRIBULATION RADIO DISCORD BOT");
   console.log("Logged in as " + client.user.tag);
