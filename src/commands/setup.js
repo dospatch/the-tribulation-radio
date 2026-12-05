@@ -80,6 +80,35 @@ async function execute(interaction) {
     "radio-announcements",
     "Tribulation Radio announcements."
   );
+
+  const updates = await textChannel(
+    "radio-updates",
+    "Public Tribulation Radio changelog and update announcements. Readable by everyone; posting restricted to Radio Staff and the bot."
+  );
+
+  await updates.permissionOverwrites.edit(guild.roles.everyone, {
+    ViewChannel: true,
+    SendMessages: false,
+    SendMessagesInThreads: false
+  }, { reason: "Make radio updates public and read-only for members" });
+
+  await updates.permissionOverwrites.edit(role, {
+    ViewChannel: true,
+    SendMessages: true,
+    SendMessagesInThreads: true
+  }, { reason: "Allow Radio Staff to publish radio updates" });
+
+  if (guild.members.me) {
+    await updates.permissionOverwrites.edit(guild.members.me, {
+      ViewChannel: true,
+      SendMessages: true,
+      SendMessagesInThreads: true,
+      EmbedLinks: true,
+      AttachFiles: true,
+      MentionEveryone: true
+    }, { reason: "Allow Tribulation Radio bot to publish updates and role pings" });
+  }
+
   const nowPlaying = await textChannel(
     "now-playing",
     "Tribulation Radio status and now-playing information."
@@ -106,7 +135,7 @@ async function execute(interaction) {
   await publishSetupPanel(interaction.client, config);
 
   return interaction.editReply(
-    "Tribulation Radio channels, voice channel, Radio Staff role, and the station panel are ready."
+    "Tribulation Radio channels, public read-only radio-updates channel, voice channel, Radio Staff role, and station panel are ready."
   );
 }
 
