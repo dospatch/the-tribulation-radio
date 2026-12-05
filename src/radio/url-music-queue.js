@@ -75,6 +75,19 @@ class UrlMusicQueue {
     const added = tracks.map(track => ({ url: track.url, requester, title: track.title }));
     this.items.push(...added);
     if (!this.current && !this.busy) this.playNext().catch(error => console.error("URL queue start error:", error.message));
+
+    const addedNames = added.slice(0, 5).map((item, index) =>
+      (added.length > 1 ? (index + 1) + ". " : "") + "**" + String(item.title || item.url).slice(0, 180) + "**"
+    ).join("\\n");
+    const more = added.length > 5 ? "\\n…and " + (added.length - 5) + " more playlist tracks." : "";
+    const nowPlaying = this.current
+      ? "**Now playing:** " + String(this.current.title || this.current.url).slice(0, 180)
+      : "**Playback:** Starting the next queued item.";
+    const upcoming = this.items.length
+      ? "**Up next:** " + this.items.slice(0, 5).map(item => String(item.title || item.url).slice(0, 120)).join(" • ")
+      : "**Up next:** Queue is clear.";
+    await this.announce("📥 **ADDED TO TRIBULATION RADIO QUEUE**\\n" + addedNames + more +
+      "\\n👤 Requested by <@" + requester + ">\\n" + nowPlaying + "\\n" + upcoming);
     return { item: added[0], itemsAdded: added.length, position: this.current ? this.items.length : 0, queued: Boolean(this.current) };
   }
 
