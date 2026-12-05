@@ -82,14 +82,16 @@ const data = new SlashCommandBuilder()
   )
   .addSubcommand(s =>
     s
+  .addSubcommand(s =>
+    s
+      .setName("requests")
+      .setDescription("View the current song request queue.")
+  )
   .addSubcommand(s => s.setName("skip").setDescription("Skip the currently playing URL song."))
   .addSubcommand(s => s.setName("queue").setDescription("Show current URL playback and upcoming links."))
   .addSubcommand(s => s.setName("clear").setDescription("Clear the upcoming URL queue."))
   .addSubcommand(s => s.setName("pause").setDescription("Pause URL music playback."))
   .addSubcommand(s => s.setName("resume").setDescription("Resume URL music playback."))
-      .setName("requests")
-      .setDescription("View the current song request queue.")
-  )
   .addSubcommand(s =>
     s
       .setName("approve")
