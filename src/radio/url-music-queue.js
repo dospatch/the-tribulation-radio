@@ -23,14 +23,56 @@ class UrlMusicQueue {
     });
   }
 
+  async resolvePlaylist(url) {
+    return new Promise((resolve, reject) => {
+      const child = ytdlp.exec(url, {
+        dumpSingleJson: true,
+        flatPlaylist: true,
+        skipDownload: true,
+        quiet: true,
+        noWarnings: true
+      });
+      let output = "";
+      let errors = "";
+      child.stdout?.on("data", chunk => { output += chunk.toString(); });
+      child.stderr?.on("data", chunk => { errors += chunk.toString(); });
+      child.on("error", reject);
+      child.on("close", code => {
+        if (code !== 0) return reject(new Error(errors.trim() || "Could not read playlist."));
+        try {
+          const info = JSON.parse(output);
+          const entries = Array.isArray(info.entries) ? info.entries : [info];
+          const tracks = entries.filter(entry => entry && (entry.id || entry.url || entry.webpage_url)).map(entry => {
+            let videoUrl = entry.webpage_url || entry.original_url || entry.url;
+            if (videoUrl && !/^https?:\\/\\//i.test(videoUrl) && entry.id && /youtube/i.test(entry.extractor_key || entry.extractor || info.extractor_key || "")) {
+              videoUrl = "https://www.youtube.com/watch?v=" + entry.id;
+            }
+            return { url: videoUrl, title: entry.title || entry.id || videoUrl };
+          }).filter(entry => /^https?:\\/\\//i.test(entry.url || ""));
+          resolve(tracks);
+        } catch (error) {
+          reject(new Error("Playlist metadata could not be read: " + error.message));
+        }
+      });
+    });
+  }
+
   async enqueue(url, requester) {
     let parsed;
     try { parsed = new URL(url); } catch { throw new Error("That link is not a valid URL."); }
     if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Only http/https links are accepted.");
-    const item = { url: parsed.toString(), requester, title: parsed.hostname + parsed.pathname };
-    this.items.push(item);
+
+    let tracks = [{ url: parsed.toString(), title: parsed.hostname + parsed.pathname }];
+    if ((/youtube\\.com$/i.test(parsed.hostname) || /youtube\\.com$/i.test(parsed.hostname.replace(/^www\\./i, ""))) && parsed.searchParams.has("list")) {
+      tracks = await this.resolvePlaylist(parsed.toString());
+      if (!tracks.length) throw new Error("That playlist is empty or its tracks are unavailable.");
+      tracks = tracks.slice(0, 100);
+    }
+
+    const added = tracks.map(track => ({ url: track.url, requester, title: track.title }));
+    this.items.push(...added);
     if (!this.current && !this.busy) await this.playNext();
-    return { item, position: this.current ? this.items.length : 0, queued: Boolean(this.current) };
+    return { item: added[0], itemsAdded: added.length, position: this.current ? this.items.length : 0, queued: Boolean(this.current) };
   }
 
   async ensureConnection() {
