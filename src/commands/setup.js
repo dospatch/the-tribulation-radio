@@ -94,9 +94,9 @@ async function execute(interaction) {
         "Public Tribulation Radio changelog and update announcements. Readable by everyone; posting restricted to Radio Staff and the bot."
       );
 
-  // Permission overwrites can fail if the bot lacks Manage Channels or its role
-  // is below the target role. Record the failure but allow the rest of setup
-  // (channels, config, and panel) to finish.
+  // Keep the updates channel's existing visibility intact. Only adjust message
+  // posting permissions; explicit ViewChannel overwrites can conflict with the
+  // category's permissions and are not required for a read-only announcement feed.
   async function safePermissionOverwrite(target, permissions, reason, label) {
     try {
       await updates.permissionOverwrites.edit(target, permissions, { reason });
@@ -114,40 +114,24 @@ async function execute(interaction) {
   await safePermissionOverwrite(
     guild.roles.everyone,
     {
-      ViewChannel: true,
       SendMessages: false,
       SendMessagesInThreads: false
     },
-    "Make radio updates public and read-only for members",
+    "Make radio updates read-only for members",
     "@everyone overwrite"
   );
 
   await safePermissionOverwrite(
     role,
     {
-      ViewChannel: true,
-      SendMessages: true,
-      SendMessagesInThreads: true
+      SendMessages: true
     },
     "Allow Radio Staff to publish radio updates",
     "Radio Staff overwrite"
   );
 
-  if (guild.members.me) {
-    await safePermissionOverwrite(
-      guild.members.me,
-      {
-        ViewChannel: true,
-        SendMessages: true,
-        SendMessagesInThreads: true,
-        EmbedLinks: true,
-        AttachFiles: true,
-        MentionEveryone: true
-      },
-      "Allow Tribulation Radio bot to publish updates and role pings",
-      "Bot member overwrite"
-    );
-  }
+  // The bot already inherits its posting rights from its server role.
+  // Avoid creating a member-specific overwrite for the bot itself.
 
   const nowPlaying = await textChannel(
     "now-playing",
@@ -180,12 +164,12 @@ async function execute(interaction) {
 
   if (setupWarnings.length) {
     return interaction.editReply(
-      `${successMessage}\n\n⚠️ Setup completed with permission warnings. The updates channel may not be fully locked/read-only. Check the bot's Manage Channels permission and role hierarchy.\n\n${setupWarnings.join("\n")}`
+      `${successMessage}\n\n⚠️ Setup completed with permission warnings. The updates channel may not be fully read-only. Check the bot's Manage Channels/Manage Roles permissions and channel/category overwrites.\n\n${setupWarnings.join("\n")}`
     );
   }
 
   return interaction.editReply(
-    `${successMessage} The public read-only radio-updates permissions were configured successfully.`
+    `${successMessage} The updates channel posting permissions were configured successfully.`
   );
 }
 
