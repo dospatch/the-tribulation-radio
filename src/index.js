@@ -621,7 +621,7 @@ client.on("messageCreate", async message => {
           description: (result.queued
             ? "Your submitted link has been added to the radio queue."
             : "Your submitted link is being played on the radio now.") +
-            "\\n\\n[Open submitted audio link](" + url + ")",
+            "\n\n[Open submitted audio link](" + url + ")",
           fields: [
             { name: "Requested by", value: "<@" + message.author.id + ">", inline: true },
             ...(result.queued
