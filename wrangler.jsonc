@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schema.cloudflare.com/wrangler.json",
+  "name": "tribulation-radio-website",
+  "compatibility_date": "2026-12-04",
+  "assets": {
+    "directory": "./website"
+  }
+}
