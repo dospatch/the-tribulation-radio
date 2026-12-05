@@ -572,7 +572,7 @@ client.on("messageCreate", async message => {
   const targetChannelId = config.chatChannelId || config.requestChannelId;
   if (!targetChannelId || message.channelId !== targetChannelId) return;
 
-  const urls = message.content.match(/https?:\\/\\/[^\\s<>]+/gi) || [];
+  const urls = message.content.match(/https?:\/\/[^\s<>]+/gi) || [];
   if (!urls.length) return;
 
   // Remember whether an operator had an active broadcast so a rejected
