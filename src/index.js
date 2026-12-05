@@ -651,6 +651,12 @@ client.on("messageCreate", async message => {
 });
 
 client.on("interactionCreate", async interaction => {
+  const interactionStartedAt = Date.now();
+  const interactionLabel = interaction.isChatInputCommand()
+    ? "/" + interaction.commandName + (interaction.options?.getSubcommand(false) ? " " + interaction.options.getSubcommand(false) : "")
+    : interaction.isButton() ? "button:" + interaction.customId : interaction.type;
+  console.log("[Interaction received] " + interactionLabel + " • user=" + interaction.user?.id + " • guild=" + interaction.guildId + " • id=" + interaction.id);
+
   try {
     if (interaction.isChatInputCommand()) {
       if (interaction.commandName === "radio") {
@@ -674,8 +680,14 @@ client.on("interactionCreate", async interaction => {
         );
       } else if (interaction.commandName === "help") {
         await require("./commands/help").execute(interaction);
+      } else {
+        console.warn("[Interaction] No handler registered for " + interactionLabel);
+        if (!interaction.replied && !interaction.deferred) {
+          await interaction.reply({ content: "⚠️ This command is not supported by the current bot version. Please try again after the bot updates.", ephemeral: true });
+        }
       }
 
+      console.log("[Interaction completed] " + interactionLabel + " • elapsedMs=" + (Date.now() - interactionStartedAt) + " • acknowledged=" + (interaction.replied || interaction.deferred));
       return;
     }
 
@@ -747,8 +759,8 @@ client.on("interactionCreate", async interaction => {
     }
   } catch (error) {
     console.error(
-      "Interaction error:",
-      error
+      "[Interaction error] " + interactionLabel + " • elapsedMs=" + (Date.now() - interactionStartedAt) + " • acknowledged=" + (interaction.replied || interaction.deferred),
+      error?.stack || error
     );
 
     const response = {
