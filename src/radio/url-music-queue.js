@@ -67,15 +67,22 @@ class UrlMusicQueue {
   }
 
   async enqueue(url, requester) {
-    let parsed;
-    try { parsed = new URL(url); } catch { throw new Error("That link is not a valid URL."); }
-    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Only http/https links are accepted.");
+    const { validatePlaybackUrl } = require("./url-safety");
+    const safeUrl = await validatePlaybackUrl(url);
 
-    let tracks = [{ url: parsed.toString(), title: parsed.hostname + parsed.pathname }];
-    if ((/youtube\\.com$/i.test(parsed.hostname) || /youtube\\.com$/i.test(parsed.hostname.replace(/^www\\./i, ""))) && parsed.searchParams.has("list")) {
-      tracks = await this.resolvePlaylist(parsed.toString());
+    let tracks = [{ url: safeUrl, title: new URL(safeUrl).hostname + new URL(safeUrl).pathname }];
+    const parsed = new URL(safeUrl);
+    if ((parsed.hostname === "youtube.com" || parsed.hostname.endsWith(".youtube.com") ||
+         parsed.hostname === "youtu.be") && parsed.searchParams.has("list")) {
+      tracks = await this.resolvePlaylist(safeUrl);
       if (!tracks.length) throw new Error("That playlist is empty or its tracks are unavailable.");
       tracks = tracks.slice(0, 100);
+
+      // Validate every resolved playlist entry before adding any of them.
+      tracks = await Promise.all(tracks.map(async track => ({
+        ...track,
+        url: await validatePlaybackUrl(track.url)
+      })));
     }
 
     this.stopped = false;
@@ -85,16 +92,16 @@ class UrlMusicQueue {
 
     const addedNames = added.slice(0, 5).map((item, index) =>
       (added.length > 1 ? (index + 1) + ". " : "") + "**" + String(item.title || item.url).slice(0, 180) + "**"
-    ).join("\n");
-    const more = added.length > 5 ? "\n…and " + (added.length - 5) + " more playlist tracks." : "";
+    ).join("\\n");
+    const more = added.length > 5 ? "\\n…and " + (added.length - 5) + " more playlist tracks." : "";
     const nowPlaying = this.current
       ? "**Now playing:** " + String(this.current.title || this.current.url).slice(0, 180)
       : "**Playback:** Starting the next queued item.";
     const upcoming = this.items.length
       ? "**Up next:** " + this.items.slice(0, 5).map(item => String(item.title || item.url).slice(0, 120)).join(" • ")
       : "**Up next:** Queue is clear.";
-    await this.announce("📥 **ADDED TO TRIBULATION RADIO QUEUE**\n" + addedNames + more +
-      "\n👤 Requested by <@" + requester + ">\n" + nowPlaying + "\n" + upcoming);
+    await this.announce("📥 **ADDED TO TRIBULATION RADIO QUEUE**\\n" + addedNames + more +
+      "\\n👤 Requested by <@" + requester + ">\\n" + nowPlaying + "\\n" + upcoming);
     return { item: added[0], itemsAdded: added.length, position: this.current ? this.items.length : 0, queued: Boolean(this.current) };
   }
 
