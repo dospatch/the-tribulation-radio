@@ -193,7 +193,9 @@ class RadioPlayer {
         this.connection.state.status === VoiceConnectionStatus.Ready
       ),
       streamConfigured: Boolean(this.config.streamUrl),
-      volume: this.config.volume
+      volume: this.config.volume,
+      connectionState: this.connection?.state?.status || "not connected",
+      playerState: this.player?.state?.status || "idle"
     };
   }
 }
