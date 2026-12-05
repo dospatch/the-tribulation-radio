@@ -56,13 +56,13 @@ class UrlMusicQueue {
             const entryExtractor = String(entry.extractor_key || entry.extractor || extractor).toLowerCase();
             let videoUrl = entry.webpage_url || entry.original_url || entry.url;
             const isYouTube = entryExtractor.includes("youtube");
-            if (isYouTube && entry.id && (!videoUrl || !/^https?:\\/\\//i.test(videoUrl))) {
+            if (isYouTube && entry.id && (!videoUrl || !(videoUrl.toLowerCase().startsWith("http://") || videoUrl.toLowerCase().startsWith("https://")))) {
               videoUrl = "https://www.youtube.com/watch?v=" + encodeURIComponent(entry.id);
-            } else if (videoUrl && !/^https?:\\/\\//i.test(videoUrl) && entry.id && isYouTube) {
+            } else if (videoUrl && !(videoUrl.toLowerCase().startsWith("http://") || videoUrl.toLowerCase().startsWith("https://")) && entry.id && isYouTube) {
               videoUrl = "https://www.youtube.com/watch?v=" + encodeURIComponent(entry.id);
             }
             return { url: videoUrl, title: entry.title || entry.id || videoUrl };
-          }).filter(entry => entry.url && /^https?:\\/\\//i.test(entry.url));
+          }).filter(entry => entry.url && (entry.url.toLowerCase().startsWith("http://") || entry.url.toLowerCase().startsWith("https://")));
           resolve(tracks);
         } catch (error) {
           reject(new Error("Playlist metadata could not be read: " + error.message));
