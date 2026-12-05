@@ -193,6 +193,7 @@ function renderDashboard() {
     field("Now Playing Channel ID", "statusChannelId", config.statusChannelId) +
     field("Song Requests Channel ID", "requestChannelId", config.requestChannelId) +
     field("Radio Chat Channel ID", "chatChannelId", config.chatChannelId) +
+    field("Playlist URLs (one per line)", "playlistUrls", (config.playlistUrls || []).join("\n"), true) +
     field("Voice Channel ID", "voiceChannelId", config.voiceChannelId) +
     field("Radio Staff Role ID", "staffRoleId", config.staffRoleId) +
     "<h3>Station</h3>" + field("Volume (0-100)", "volume", config.volume) +
@@ -260,6 +261,7 @@ async function handleDashboard(request, response, url) {
     config.statusChannelId = String(form.get("statusChannelId") || "").trim();
     config.requestChannelId = String(form.get("requestChannelId") || "").trim();
     config.chatChannelId = String(form.get("chatChannelId") || "").trim();
+    config.playlistUrls = String(form.get("playlistUrls") || "").split(/\r?\n/).map(value => value.trim()).filter(value => /^https?:\/\//i.test(value)).slice(0, 20);
     config.voiceChannelId = String(form.get("voiceChannelId") || "").trim();
     config.staffRoleId = String(form.get("staffRoleId") || "").trim();
     config.volume = Math.min(100, Math.max(0, Number(form.get("volume") || 80)));
@@ -516,6 +518,21 @@ client.once("ready", async () => {
   } catch (error) {
     console.error("Auto-start failed:", error.message);
     console.log("Add your audio to music/, then use /radio start.");
+  }
+
+  // When playlist URLs are configured, play them through the URL queue even if no local station files exist.
+  if (Array.isArray(config.playlistUrls) && config.playlistUrls.length) {
+    radio.stop();
+    station.stop();
+    automation.stop();
+    for (const playlistUrl of config.playlistUrls) {
+      try {
+        await urlMusicQueue.enqueue(playlistUrl, client.user.id);
+        console.log("Configured playlist URL queued:", playlistUrl);
+      } catch (error) {
+        console.error("Configured playlist URL could not be queued:", error.message);
+      }
+    }
   }
 });
 
