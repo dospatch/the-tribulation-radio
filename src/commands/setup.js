@@ -16,6 +16,7 @@ async function execute(interaction) {
   await interaction.deferReply({ ephemeral: true });
 
   const guild = interaction.guild;
+  const setupWarnings = [];
 
   let role = guild.roles.cache.find(r => r.name === "Radio Staff");
   if (!role) {
@@ -93,27 +94,59 @@ async function execute(interaction) {
         "Public Tribulation Radio changelog and update announcements. Readable by everyone; posting restricted to Radio Staff and the bot."
       );
 
-  await updates.permissionOverwrites.edit(guild.roles.everyone, {
-    ViewChannel: true,
-    SendMessages: false,
-    SendMessagesInThreads: false
-  }, { reason: "Make radio updates public and read-only for members" });
+  // Permission overwrites can fail if the bot lacks Manage Channels or its role
+  // is below the target role. Record the failure but allow the rest of setup
+  // (channels, config, and panel) to finish.
+  async function safePermissionOverwrite(target, permissions, reason, label) {
+    try {
+      await updates.permissionOverwrites.edit(target, permissions, { reason });
+      return true;
+    } catch (error) {
+      const code = error?.code || error?.rawError?.code || "unknown";
+      const message = error?.message || "Permission overwrite failed";
+      const warning = `${label}: ${message} (Discord code ${code})`;
+      setupWarnings.push(warning);
+      console.warn(`[setup-radio] ${warning}`);
+      return false;
+    }
+  }
 
-  await updates.permissionOverwrites.edit(role, {
-    ViewChannel: true,
-    SendMessages: true,
-    SendMessagesInThreads: true
-  }, { reason: "Allow Radio Staff to publish radio updates" });
+  await safePermissionOverwrite(
+    guild.roles.everyone,
+    {
+      ViewChannel: true,
+      SendMessages: false,
+      SendMessagesInThreads: false
+    },
+    "Make radio updates public and read-only for members",
+    "@everyone overwrite"
+  );
 
-  if (guild.members.me) {
-    await updates.permissionOverwrites.edit(guild.members.me, {
+  await safePermissionOverwrite(
+    role,
+    {
       ViewChannel: true,
       SendMessages: true,
-      SendMessagesInThreads: true,
-      EmbedLinks: true,
-      AttachFiles: true,
-      MentionEveryone: true
-    }, { reason: "Allow Tribulation Radio bot to publish updates and role pings" });
+      SendMessagesInThreads: true
+    },
+    "Allow Radio Staff to publish radio updates",
+    "Radio Staff overwrite"
+  );
+
+  if (guild.members.me) {
+    await safePermissionOverwrite(
+      guild.members.me,
+      {
+        ViewChannel: true,
+        SendMessages: true,
+        SendMessagesInThreads: true,
+        EmbedLinks: true,
+        AttachFiles: true,
+        MentionEveryone: true
+      },
+      "Allow Tribulation Radio bot to publish updates and role pings",
+      "Bot member overwrite"
+    );
   }
 
   const nowPlaying = await textChannel(
@@ -142,8 +175,17 @@ async function execute(interaction) {
 
   await publishSetupPanel(interaction.client, config);
 
+  const successMessage =
+    "Tribulation Radio channels, voice channel, Radio Staff role, and station panel are ready.";
+
+  if (setupWarnings.length) {
+    return interaction.editReply(
+      `${successMessage}\n\n⚠️ Setup completed with permission warnings. The updates channel may not be fully locked/read-only. Check the bot's Manage Channels permission and role hierarchy.\n\n${setupWarnings.join("\n")}`
+    );
+  }
+
   return interaction.editReply(
-    "Tribulation Radio channels, public read-only radio-updates channel, voice channel, Radio Staff role, and station panel are ready."
+    `${successMessage} The public read-only radio-updates permissions were configured successfully.`
   );
 }
 
