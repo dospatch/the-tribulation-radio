@@ -265,10 +265,12 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
     await interaction.deferReply({ ephemeral: true });
 
     try {
-      config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
+      // Restart the configured external live stream directly; the local station engine needs uploaded files.
+      if (!config.streamUrl) {
+        config.streamUrl = "https://streams.radiomast.io/ref-128k-mp3-stereo";
+      }
       config.save();
 
-      await station.restart();
       await radio.restart();
 
       return interaction.editReply(
