@@ -98,7 +98,11 @@ class UrlMusicQueue {
         adapterCreator: channel.guild.voiceAdapterCreator,
         selfDeaf: true,
         selfMute: false,
-        group: this.client.user.id
+        group: this.client.user.id,
+        debug: true
+      });
+      this.connection.on("debug", message => {
+        console.log("[Radio voice debug]", message);
       });
       this.connection.on("error", error => {
         console.error("Radio voice connection error:", error.message);
