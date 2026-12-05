@@ -9,6 +9,7 @@ const crypto = require("node:crypto");
 
 const config = require("./config");
 const RadioPlayer = require("./radio/player");
+const UrlMusicQueue = require("./radio/url-music-queue");
 const StationEngine = require("./radio/station");
 const RequestQueue = require("./radio/requests");
 const StationAutomation = require("./radio/automation");
@@ -23,11 +24,14 @@ if (!config.token) {
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildVoiceStates
+    GatewayIntentBits.GuildVoiceStates,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent
   ]
 });
 
 const radio = new RadioPlayer(client, config);
+const urlMusicQueue = new UrlMusicQueue(client, config);
 const requestQueue = new RequestQueue(path.join(__dirname, "..", "data", "requests.json"));
 
 const station = new StationEngine({
@@ -441,6 +445,38 @@ client.once("ready", async () => {
   } catch (error) {
     console.error("Auto-start failed:", error.message);
     console.log("Add your audio to music/, then use /radio start.");
+  }
+});
+
+client.on("messageCreate", async message => {
+  if (message.author.bot || !message.guild) return;
+  const targetChannelId = config.chatChannelId || config.requestChannelId;
+  if (!targetChannelId || message.channelId !== targetChannelId) return;
+
+  const urls = message.content.match(/https?:\\/\\/[^\\s<>]+/gi) || [];
+  if (!urls.length) return;
+
+  // URL requests take over the station broadcast while the queue is active.
+  radio.stop();
+  station.stop();
+  automation.stop();
+
+  for (const rawUrl of urls.slice(0, 3)) {
+    const url = rawUrl.replace(/[),.!?]+$/, "");
+    try {
+      const result = await urlMusicQueue.enqueue(url, message.author.id);
+      await message.reply({
+        content: result.queued
+          ? "🎵 Added to the Tribulation Radio queue (position " + result.position + ")."
+          : "▶️ Your link is starting on Tribulation Radio now.",
+        allowedMentions: { repliedUser: false }
+      });
+    } catch (error) {
+      await message.reply({
+        content: "⚠️ I couldn't queue that link: " + error.message,
+        allowedMentions: { repliedUser: false }
+      }).catch(() => {});
+    }
   }
 });
 
