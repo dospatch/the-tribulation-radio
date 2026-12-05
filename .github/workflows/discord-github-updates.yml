@@ -138,7 +138,7 @@ jobs:
           messages = [str(item).strip().splitlines()[0] for item in messages if str(item).strip()]
           if not messages:
             messages = [os.environ.get("FALLBACK_COMMIT_MESSAGE", "Repository update").strip() or "Repository update"]
-          summary = "\\n".join("• " + item for item in messages[-30:])
+          summary = "\n".join("• " + item for item in messages[-30:])
           fields = [
             {"name": "🚀 Release Version", "value": f"[{os.environ['RELEASE_VERSION']}]({os.environ['RELEASE_URL']})", "inline": True},
             {"name": "📦 Repository", "value": f"`{os.environ['REPOSITORY']}`", "inline": True},
@@ -156,7 +156,7 @@ jobs:
             "allowed_mentions": {"parse": [], "roles": [role_id] if role_id else []},
             "embeds": [{
               "title": f"🎉 Tribulation Radio — {os.environ['RELEASE_VERSION']}",
-              "description": f"**Updates included in this push**\\n{summary[:3500]}\n\nA new version is published. Check the combined release notes.",
+              "description": f"**Updates included in this push**\n{summary[:3500]}\n\nA new version is published. Check the combined release notes.",
               "url": os.environ["RELEASE_URL"],
               "color": 0xD4AF37,
               "fields": fields,
