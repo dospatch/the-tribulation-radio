@@ -8,7 +8,7 @@ const {
   VoiceConnectionStatus,
   entersState
 } = require("@discordjs/voice");
-const { Readable } = require("node:stream");
+const { Readable, Transform } = require("node:stream");
 
 class RadioPlayer {
   constructor(client, config) {
@@ -83,7 +83,7 @@ class RadioPlayer {
       console.log("Fetching radio stream:", this.config.streamUrl);
 
       const response = await fetch(this.config.streamUrl, {
-        headers: { "User-Agent": "TribulationRadio/1.0" },
+        headers: { "User-Agent": "TribulationRadio/1.0", "Icy-MetaData": "1" },
         redirect: "follow",
         signal: this.fetchController.signal
       });
@@ -96,7 +96,56 @@ class RadioPlayer {
       this.reconnectDelay = 5000;
       console.log("[Radio stream] HTTP", response.status, "content-type:", response.headers.get("content-type") || "unknown");
 
-      const nodeStream = Readable.fromWeb(response.body);
+      const source = Readable.fromWeb(response.body);
+      const metaInt = Number(response.headers.get("icy-metaint") || 0);
+      let audioBytesRemaining = metaInt;
+      let metadataBytesRemaining = 0;
+      let metadataBuffer = Buffer.alloc(0);
+      let pending = Buffer.alloc(0);
+      const metadataStripper = new Transform({
+        transform(chunk, encoding, callback) {
+          if (!metaInt) { this.push(chunk); callback(); return; }
+          pending = Buffer.concat([pending, chunk]);
+          try {
+            while (pending.length) {
+              if (audioBytesRemaining > 0) {
+                const take = Math.min(audioBytesRemaining, pending.length);
+                this.push(pending.subarray(0, take));
+                pending = pending.subarray(take);
+                audioBytesRemaining -= take;
+                if (audioBytesRemaining > 0) break;
+              }
+              if (metadataBytesRemaining === 0) {
+                if (pending.length < 1) break;
+                metadataBytesRemaining = pending[0] * 16;
+                pending = pending.subarray(1);
+                if (metadataBytesRemaining === 0) {
+                  audioBytesRemaining = metaInt;
+                  continue;
+                }
+              }
+              if (pending.length < metadataBytesRemaining) break;
+              metadataBuffer = pending.subarray(0, metadataBytesRemaining);
+              pending = pending.subarray(metadataBytesRemaining);
+              metadataBytesRemaining = 0;
+              const raw = metadataBuffer.toString("utf8").replace(/\0+$/g, "");
+              const match = raw.match(/StreamTitle='([^']*)'/i);
+              const title = match?.[1]?.trim();
+              if (title && title !== " - " && typeof this.onTrackChange === "function") {
+                this.onTrackChange(title);
+              }
+              audioBytesRemaining = metaInt;
+            }
+            callback();
+          } catch (error) { callback(error); }
+        }
+      });
+      metadataStripper.onTrackChange = title => {
+        console.log("[Radio metadata] Now playing:", title);
+        this.onTrackChange?.(title);
+      };
+      source.pipe(metadataStripper);
+      const nodeStream = metadataStripper;
       const resource = createAudioResource(nodeStream, {
         inputType: StreamType.Arbitrary,
         inlineVolume: true
