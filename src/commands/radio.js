@@ -114,7 +114,7 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
   const subcommand = interaction.options.getSubcommand();
 
   if (
-    !["status", "panel", "requests", "queue"].includes(subcommand) &&
+    !["status", "requests", "queue"].includes(subcommand) &&
     !canControlRadio(interaction, config)
   ) {
     return interaction.reply({
