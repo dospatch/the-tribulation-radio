@@ -82,11 +82,43 @@ class UrlMusicQueue {
     if (!id) throw new Error("Radio voice channel is not configured. Use the dashboard to set it.");
     const channel = await this.client.channels.fetch(id);
     if (!channel || !channel.isVoiceBased()) throw new Error("Configured channel is not a voice channel.");
-    if (!this.connection || this.connection.state.status === VoiceConnectionStatus.Destroyed) {
-      this.connection = joinVoiceChannel({ channelId: channel.id, guildId: channel.guild.id, adapterCreator: channel.guild.voiceAdapterCreator, selfDeaf: true, selfMute: false });
-      await entersState(this.connection, VoiceConnectionStatus.Ready, 20000);
+
+    const status = this.connection?.state?.status;
+    const needsFreshConnection = !this.connection ||
+      status === VoiceConnectionStatus.Destroyed ||
+      status === VoiceConnectionStatus.Disconnected;
+
+    if (needsFreshConnection) {
+      if (this.connection) {
+        try { this.connection.destroy(); } catch {}
+      }
+      this.connection = joinVoiceChannel({
+        channelId: channel.id,
+        guildId: channel.guild.id,
+        adapterCreator: channel.guild.voiceAdapterCreator,
+        selfDeaf: true,
+        selfMute: false,
+        group: this.client.user.id
+      });
+      this.connection.on("error", error => {
+        console.error("Radio voice connection error:", error.message);
+      });
+      this.connection.on("stateChange", (oldState, newState) => {
+        console.log("Radio voice connection state:", oldState.status, "->", newState.status);
+      });
     }
+
+    // Subscribe before waiting so the player is attached during voice negotiation.
     this.connection.subscribe(this.player);
+    try {
+      await entersState(this.connection, VoiceConnectionStatus.Ready, 15000);
+    } catch (error) {
+      const failedStatus = this.connection?.state?.status || "unknown";
+      console.error("Radio voice connection did not become Ready:", failedStatus, error.message);
+      try { this.connection?.destroy(); } catch {}
+      this.connection = null;
+      throw new Error("Discord voice connection did not become ready. Check the bot's Connect and Speak permissions in the configured voice channel.");
+    }
   }
 
   async playNext() {
