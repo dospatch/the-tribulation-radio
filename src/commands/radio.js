@@ -2,7 +2,7 @@ const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
 const fs = require("node:fs");
 const path = require("node:path");
 const config = require("../config");
-const { canControlRadio } = require("../permissions");
+const { canControlRadio } = require("../permissions");\nconst { validatePlaybackUrl } = require("../radio/url-safety");
 const {
   announcementEmbed,
   panelEmbed,
@@ -195,17 +195,42 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
 
     if (parsedUrl) {
       await interaction.deferReply({ ephemeral: true });
+      const previousRadioRunning = radio?.getStatus?.().running;
+      const previousStationRunning = station?.getStatus?.().running;
+      const previousStreamUrl = config.streamUrl;
+
       try {
-        // Submitted URL playback takes over the voice channel; stop the main broadcast first.
+        // Validate before taking the current broadcast offline.
+        const safeUrl = await validatePlaybackUrl(parsedUrl.toString());
         radio?.stop();
         station?.stop();
-        const result = await urlMusicQueue.enqueue(parsedUrl.toString(), interaction.user.id);
+        const result = await urlMusicQueue.enqueue(safeUrl, interaction.user.id);
         const detail = result.queued
           ? "Added to the playback queue."
           : "Starting playback now.";
-        return interaction.editReply("📤 **Pushed to Tribulation Radio!**\n🎶 " + parsedUrl.toString() + "\n" + detail + " The bot will join the configured voice channel.");
+        return interaction.editReply(
+          "📤 **Pushed to Tribulation Radio!**\\n🎶 " + safeUrl +
+          "\\n" + detail + " The bot will join the configured voice channel."
+        );
       } catch (error) {
         console.error("Radio URL push failed:", error.stack || error);
+
+        // A rejected playlist or extraction setup must not leave a live station stopped.
+        const queue = urlMusicQueue?.getQueue?.();
+        if (previousRadioRunning && !queue?.current && !queue?.upcoming?.length) {
+          try {
+            if (previousStationRunning && station?.getStatus?.().tracks > 0) {
+              await station.start();
+              config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
+            } else {
+              config.streamUrl = previousStreamUrl || "https://streams.radiomast.io/ref-128k-mp3-stereo";
+            }
+            config.save();
+            await radio.start();
+          } catch (restoreError) {
+            console.error("Radio restore after rejected push failed:", restoreError.message);
+          }
+        }
         return interaction.editReply("❌ Push failed: " + error.message);
       }
     }
