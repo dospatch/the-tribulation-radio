@@ -95,6 +95,28 @@ const automation = new StationAutomation({
   channels: { announcement: null }
 });
 
+// When submitted-link playback drains, restore the continuous station stream.
+urlMusicQueue.onEmpty = async () => {
+  if (!client.isReady() || !config.voiceChannelId || radio.getStatus().running) return;
+  try {
+    const libraryTracks = station.getStatus().tracks;
+    if (libraryTracks > 0) {
+      if (!station.getStatus().running) await station.start();
+      automation.start();
+      config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
+    } else {
+      station.stop();
+      automation.stop();
+      config.streamUrl = "https://streams.radiomast.io/ref-128k-mp3-stereo";
+    }
+    config.save();
+    await radio.start();
+    console.log("[Radio recovery] Restored continuous station broadcast after URL queue drained.");
+  } catch (error) {
+    console.error("[Radio recovery] Could not restore continuous broadcast:", error.message);
+  }
+};
+
 async function startStationAfterLibraryUpload() {
   if (!station.getStatus().running && !station.everStarted && station.getStatus().tracks > 0) {
     await station.start();
