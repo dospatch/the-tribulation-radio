@@ -76,15 +76,22 @@ async function execute(interaction) {
     return channel;
   }
 
-  const announcements = await textChannel(
-    "radio-announcements",
-    "Tribulation Radio announcements."
-  );
+  const configuredAnnouncements = config.announcementChannelId
+    ? guild.channels.cache.get(config.announcementChannelId)
+    : null;
+  const announcements = configuredAnnouncements?.type === ChannelType.GuildText
+    ? configuredAnnouncements
+    : await textChannel("radio-announcements", "Tribulation Radio announcements.");
 
-  const updates = await textChannel(
-    "radio-updates",
-    "Public Tribulation Radio changelog and update announcements. Readable by everyone; posting restricted to Radio Staff and the bot."
-  );
+  const configuredUpdates = config.updatesChannelId
+    ? guild.channels.cache.get(config.updatesChannelId)
+    : null;
+  const updates = configuredUpdates?.type === ChannelType.GuildText
+    ? configuredUpdates
+    : await textChannel(
+        "radio-updates",
+        "Public Tribulation Radio changelog and update announcements. Readable by everyone; posting restricted to Radio Staff and the bot."
+      );
 
   await updates.permissionOverwrites.edit(guild.roles.everyone, {
     ViewChannel: true,
@@ -125,6 +132,7 @@ async function execute(interaction) {
 
   config.categoryId = category.id;
   config.announcementChannelId = announcements.id;
+  config.updatesChannelId = updates.id;
   config.statusChannelId = nowPlaying.id;
   config.requestChannelId = requests.id;
   config.chatChannelId = chat.id;
