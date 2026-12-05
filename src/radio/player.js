@@ -18,6 +18,8 @@ class RadioPlayer {
     this.running = false;
     this.restarting = false;
     this.fetchController = null;
+    this.reconnectDelay = 5000;
+    this.maxReconnectDelay = 60000;
 
     this.player = createAudioPlayer({
       behaviors: { noSubscriber: NoSubscriberBehavior.Play }
@@ -90,6 +92,8 @@ class RadioPlayer {
         throw new Error("Stream HTTP response: " + response.status + " " + response.statusText);
       }
 
+      // A successful stream connection resets the recovery backoff.
+      this.reconnectDelay = 5000;
       console.log("[Radio stream] HTTP", response.status, "content-type:", response.headers.get("content-type") || "unknown");
 
       const nodeStream = Readable.fromWeb(response.body);
@@ -111,6 +115,7 @@ class RadioPlayer {
   stop() {
     this.running = false;
     this.restarting = false;
+    this.reconnectDelay = 5000;
     this.fetchController?.abort();
     this.fetchController = null;
     this.player.stop(true);
@@ -130,6 +135,10 @@ class RadioPlayer {
     if (this.restarting || !this.running) return;
     this.restarting = true;
 
+    const delay = this.reconnectDelay;
+    this.reconnectDelay = Math.min(this.reconnectDelay * 2, this.maxReconnectDelay);
+    console.warn("[Radio recovery] Retry scheduled in", Math.round(delay / 1000), "seconds.");
+
     setTimeout(async () => {
       this.restarting = false;
       if (!this.running) return;
@@ -145,7 +154,7 @@ class RadioPlayer {
         console.error("Radio reconnect failed:", error.message);
         this.restartSoon();
       }
-    }, 5000);
+    }, delay);
   }
 
   setVolume(value) {
@@ -160,7 +169,8 @@ class RadioPlayer {
       streamConfigured: Boolean(this.config.streamUrl),
       volume: this.config.volume,
       connectionState: this.connection?.state?.status || "not connected",
-      playerState: this.player?.state?.status || "idle"
+      playerState: this.player?.state?.status || "idle",
+      reconnectDelay: this.reconnectDelay
     };
   }
 }
