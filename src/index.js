@@ -485,17 +485,25 @@ client.once("ready", async () => {
   });
 
   try {
-    if (!station.getStatus().running) {
-      await station.start();
-      automation.start();
-      console.log("Auto-started Tribulation Radio station engine.");
+    const libraryTracks = station.getStatus().tracks;
+
+    // Do not start an empty local station engine. Without uploaded audio it
+    // returns an endless empty HTTP stream, which makes Discord voice playback
+    // idle/reconnect repeatedly. Use the public live stream as the fallback.
+    if (libraryTracks > 0) {
+      if (!station.getStatus().running) {
+        await station.start();
+        automation.start();
+        console.log("Auto-started Tribulation Radio station engine with", libraryTracks, "tracks.");
+      }
+      config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
+    } else {
+      config.streamUrl = "https://streams.radiomast.io/ref-128k-mp3-stereo";
+      console.log("No local music tracks found; using the public Radiomast stream.");
     }
+    config.save();
 
     if (config.voiceChannelId) {
-      if (!config.streamUrl) {
-        config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
-      }
-
       await radio.start();
       console.log("Auto-started Discord voice broadcast.");
 
