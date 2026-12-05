@@ -552,6 +552,14 @@ client.on("messageCreate", async message => {
   for (const rawUrl of urls.slice(0, 3)) {
     const url = rawUrl.replace(/[),.!?]+$/, "");
     try {
+      // Persist submitted Discord URLs into the website dashboard playlist library automatically.
+      const savedPlaylistUrls = Array.isArray(config.playlistUrls) ? config.playlistUrls : [];
+      if (!savedPlaylistUrls.includes(url)) {
+        config.playlistUrls = [...savedPlaylistUrls, url].slice(-20);
+        config.save();
+        console.log("Added Discord-submitted playlist URL to website dashboard library:", url);
+      }
+
       const result = await urlMusicQueue.enqueue(url, message.author.id);
       await message.channel.send({
         embeds: [{
