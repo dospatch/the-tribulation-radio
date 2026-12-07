@@ -11,7 +11,9 @@ const ALLOWED_HOSTS = [
   "soundcloud.com",
   "mixcloud.com",
   "twitch.tv",
-  "vimeo.com"
+  "vimeo.com",
+  // Apple Music/iTunes public 30-second preview audio used as a fallback source.
+  "itunes.apple.com"
 ];
 
 function hostAllowed(hostname) {
