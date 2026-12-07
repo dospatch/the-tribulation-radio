@@ -124,6 +124,38 @@ class UrlMusicQueue {
       }
     }
 
+    // Last-resort title matching via Apple's public iTunes Search API.
+    // This returns legal 30-second preview clips (not full tracks), which are
+    // playable even when SoundCloud DRM or YouTube bot checks block yt-dlp.
+    try {
+      const response = await fetch("https://itunes.apple.com/search?term=" + encodeURIComponent(query) + "&media=music&entity=song&limit=10");
+      if (!response.ok) throw new Error("iTunes Search returned HTTP " + response.status);
+      const data = await response.json();
+      const tracks = Array.isArray(data.results) ? data.results.filter(track => track && track.previewUrl && track.trackName && track.artistName) : [];
+      const normalize = value => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const wanted = normalize(query);
+      const ranked = tracks.map(track => {
+        const titleArtist = normalize(track.trackName + " " + track.artistName);
+        const title = normalize(track.trackName);
+        const artist = normalize(track.artistName);
+        const score = (wanted.includes(title) ? 3 : title.includes(wanted) ? 2 : 0) + (wanted.includes(artist) ? 2 : 0);
+        return { track, score, titleArtist };
+      }).sort((a, b) => b.score - a.score);
+      const best = ranked[0]?.track;
+      if (best) {
+        const result = {
+          url: best.previewUrl,
+          title: best.trackName + " — " + best.artistName + " (30-second preview)",
+          source: "iTunes preview"
+        };
+        console.log("[Radio song search] Resolved", query, "via iTunes preview:", result.title);
+        return result;
+      }
+      errors.push("iTunes Search: no preview clip found for this title.");
+    } catch (error) {
+      errors.push("iTunes Search: " + error.message);
+    }
+
     throw new Error("No playable source found. " + errors.join(" | ").slice(0, 700));
   }
   async enqueueSearch(song, requester) {
