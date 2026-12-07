@@ -72,33 +72,60 @@ class UrlMusicQueue {
   }
 
   async resolveSongSearch(song) {
-    return new Promise((resolve, reject) => {
-      const child = ytdlp.exec("ytsearch1:" + String(song || "").trim(), {
-        dumpSingleJson: true, skipDownload: true, quiet: true, noWarnings: true,
-        forceIpv4: true, socketTimeout: 30, retries: 2, jsRuntimes: "node"
-      });
-      let output = "";
-      let errors = "";
-      child.stdout?.on("data", chunk => { output += chunk.toString(); });
-      child.stderr?.on("data", chunk => { errors += chunk.toString(); });
-      child.on("error", reject);
-      child.on("close", code => {
-        if (code !== 0) return reject(new Error(errors.trim() || "Song search could not find a playable source."));
-        try {
-          const info = JSON.parse(output);
-          const entry = (Array.isArray(info.entries) ? info.entries : [info]).find(item => item && (item.webpage_url || item.original_url || item.url || item.id));
-          if (!entry) return reject(new Error("No playable result was found for that song."));
-          let url = entry.webpage_url || entry.original_url || entry.url;
-          const extractor = String(entry.extractor_key || entry.extractor || info.extractor_key || "").toLowerCase();
-          // Use explicit URL prefix checks to avoid fragile regex escaping in deployment.
-          if (extractor.includes("youtube") && entry.id && (!url || (!url.toLowerCase().startsWith("http://") && !url.toLowerCase().startsWith("https://")))) url = "https://www.youtube.com/watch?v=" + encodeURIComponent(entry.id);
-          if (!url || (!url.toLowerCase().startsWith("http://") && !url.toLowerCase().startsWith("https://"))) return reject(new Error("Search result did not provide a supported URL."));
-          resolve({ url, title: entry.title || String(song) });
-        } catch (error) { reject(new Error("Song search result could not be parsed: " + error.message)); }
-      });
-    });
-  }
+    const query = String(song || "").trim();
+    if (!query) throw new Error("Please provide a song title and artist.");
 
+    // YouTube search may be blocked by automated sign-in checks on hosted servers.
+    // Try SoundCloud's public search as a second source without requiring account cookies.
+    const searchPrefixes = ["ytsearch1:", "scsearch1:"];
+    const errors = [];
+
+    for (const prefix of searchPrefixes) {
+      const result = await new Promise((resolve, reject) => {
+        const child = ytdlp.exec(prefix + query, {
+          dumpSingleJson: true, skipDownload: true, quiet: true, noWarnings: true,
+          forceIpv4: true, socketTimeout: 30, retries: 2, jsRuntimes: "node"
+        });
+        let output = "";
+        let stderr = "";
+        child.stdout?.on("data", chunk => { output += chunk.toString(); });
+        child.stderr?.on("data", chunk => { stderr += chunk.toString(); });
+        child.on("error", reject);
+        child.on("close", code => {
+          if (code !== 0) return reject(new Error(stderr.trim() || "Search source did not return a playable result."));
+          try {
+            const info = JSON.parse(output);
+            const entry = (Array.isArray(info.entries) ? info.entries : [info]).find(item =>
+              item && (item.webpage_url || item.original_url || item.url || item.id)
+            );
+            if (!entry) return reject(new Error("No playable result was found."));
+            let url = entry.webpage_url || entry.original_url || entry.url;
+            const extractor = String(entry.extractor_key || entry.extractor || info.extractor_key || "").toLowerCase();
+            if (extractor.includes("youtube") && entry.id &&
+                (!url || (!url.toLowerCase().startsWith("http://") && !url.toLowerCase().startsWith("https://")))) {
+              url = "https://www.youtube.com/watch?v=" + encodeURIComponent(entry.id);
+            }
+            if (!url || (!url.toLowerCase().startsWith("http://") && !url.toLowerCase().startsWith("https://"))) {
+              return reject(new Error("Search result did not provide a supported URL."));
+            }
+            resolve({ url, title: entry.title || query, source: prefix.slice(0, -1) });
+          } catch (error) {
+            reject(new Error("Search result could not be parsed: " + error.message));
+          }
+        });
+      }).catch(error => {
+        errors.push(prefix.replace(/1:$/, "") + ": " + error.message);
+        return null;
+      });
+
+      if (result) {
+        console.log("[Radio song search] Resolved", query, "via", result.source, ":", result.title);
+        return result;
+      }
+    }
+
+    throw new Error("No playable source found. " + errors.join(" | ").slice(0, 700));
+  }
   async enqueueSearch(song, requester) {
     const result = await this.resolveSongSearch(song);
     const queued = await this.enqueue(result.url, requester);
@@ -214,10 +241,12 @@ class UrlMusicQueue {
       } catch {}
       const host = new URL(playbackUrl).hostname.toLowerCase();
       const isYoutube = host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be" || host.endsWith(".youtu.be");
+      const isSoundCloud = host === "soundcloud.com" || host.endsWith(".soundcloud.com");
+      const useYtDlp = isYoutube || isSoundCloud;
       // For direct stream URLs, let discord.js voice build its standard FFmpeg pipeline
       // (using the system FFmpeg), instead of spawning ffmpeg-static manually. The
       // bundled static binary was crashing with SIGSEGV before emitting any audio.
-      const child = isYoutube
+      const child = useYtDlp
         ? ytdlp.exec(playbackUrl, {
             format: "bestaudio/best", output: "-", quiet: true, noWarnings: true, forceIpv4: true,
             socketTimeout: 30, retries: 3, fragmentRetries: 3, noPlaylist: true,
@@ -229,7 +258,7 @@ class UrlMusicQueue {
           })
         : null;
       this.process = child;
-      const resource = createAudioResource(isYoutube ? child.stdout : playbackUrl, {
+      const resource = createAudioResource(useYtDlp ? child.stdout : playbackUrl, {
         inputType: StreamType.Arbitrary
       });
       this.player.play(resource);
