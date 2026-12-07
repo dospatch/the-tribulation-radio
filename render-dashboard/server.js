@@ -136,8 +136,80 @@ const sideToggle=document.getElementById("sidebar-toggle"),sideNav=document.getE
 </body></html>`;
 }
 
+function updateChannels() {
+  let configured = {};
+  try { configured = JSON.parse(process.env.DISCORD_WEBHOOKS_JSON || "{}"); } catch {}
+  const channels = {};
+  for (const [name, url] of Object.entries(configured)) {
+    if (typeof url === "string" && /^https:\/\/discord\.com\/api\/webhooks\//.test(url)) channels[name] = url;
+  }
+  if (process.env.DISCORD_WEBHOOK_URL && /^https:\/\/discord\.com\/api\/webhooks\//.test(process.env.DISCORD_WEBHOOK_URL)) {
+    channels["Radio Updates"] = channels["Radio Updates"] || process.env.DISCORD_WEBHOOK_URL;
+  }
+  return channels;
+}
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    req.on("data", chunk => { body += chunk; if (body.length > 16000) { reject(new Error("Request too large")); req.destroy(); } });
+    req.on("end", () => { try { resolve(JSON.parse(body || "{}")); } catch { reject(new Error("Invalid JSON")); } });
+    req.on("error", reject);
+  });
+}
+function safeKeyMatch(a, b) {
+  const crypto = require("node:crypto");
+  if (!a || !b) return false;
+  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+function updatesForm() {
+  const channels = updateChannels();
+  const options = Object.keys(channels).map(name => '<option value="' + esc(name) + '">' + esc(name) + '</option>').join("");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tribulation Radio • Update Center</title><style>
+  :root{color-scheme:dark;--bg:#080a0e;--panel:#111720;--line:#293442;--gold:#e8c16b;--muted:#a5afbd}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#263347,transparent 40%),var(--bg);color:#f8f7f3;font:16px/1.6 system-ui,Arial}.wrap{width:min(850px,92%);margin:auto}.nav{padding:22px 0;border-bottom:1px solid #ffffff12;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}a{color:var(--gold);text-decoration:none}.hero{padding:35px 0 15px}.eyebrow{font-size:11px;letter-spacing:.18em;color:var(--gold);font-weight:900}h1{font-size:clamp(32px,6vw,54px);line-height:1.1;margin:10px 0}.card{background:linear-gradient(145deg,#151d28,#10151d);border:1px solid var(--line);border-radius:20px;padding:24px;margin:15px 0}label{display:block;font-size:12px;font-weight:800;color:#c5ccd5;margin:14px 0 6px}input,select,textarea{width:100%;background:#080d13;color:#f8f7f3;border:1px solid #354253;border-radius:10px;padding:12px;font:inherit}textarea{min-height:105px;resize:vertical}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.btn{margin-top:18px;border:0;border-radius:11px;padding:13px 20px;background:linear-gradient(135deg,#f0d48d,#c19445);color:#17130b;font-weight:900;font-size:14px}.hint{font-size:12px;color:var(--muted)}#result{margin-top:14px;font-weight:800}@media(max-width:600px){.grid{grid-template-columns:1fr}.card{padding:17px}}</style></head><body><header class="wrap nav"><strong style="color:#f4d994">📻 TRIBULATION RADIO • UPDATE CENTER</strong><a href="/">← Station dashboard</a></header><main class="wrap"><section class="hero"><div class="eyebrow">ADMIN • DISCORD PUBLISHER</div><h1>Publish a station update.</h1><p style="color:var(--muted)">Fill this out and submit. The update will be formatted and posted directly to the selected Discord channel.</p></section><form class="card" id="update-form"><label>Admin key (private)</label><input id="key" type="password" autocomplete="current-password" required placeholder="Enter the Update Admin Key"><div class="grid"><div><label>Update category</label><select id="category"><option>✨ Added</option><option>🛠️ Fixed</option><option>🐛 Bug Fixes</option><option>🚀 Improvements</option><option>📢 Announcements</option><option>📻 Radio Updates</option><option>🔒 Security</option><option>⚠️ Known Issues</option><option>🗓️ Schedule / Programming</option><option>🧰 Maintenance</option></select></div><div><label>Discord destination</label><select id="channel" required>${options || '<option value="">Webhook not configured yet</option>'}</select></div></div><label>Update title</label><input id="title" maxlength="240" required placeholder="Example: Station Dashboard Improvements"><label>What changed? (one item per line)</label><textarea id="details" maxlength="5000" required placeholder="Added a new station status tile\nFixed dashboard mobile navigation\nResolved a player status display bug"></textarea><label>Optional version / reference</label><input id="version" maxlength="80" placeholder="Example: v1.2 or December update"><label>Optional extra note</label><textarea id="note" maxlength="1500" placeholder="Maintenance details, known limitations, or next steps"></textarea><button class="btn" type="submit">📣 Submit & Post to Discord</button><div id="result" role="status"></div><p class="hint">The admin key and Discord webhook URLs are never shown publicly. Keep your admin key private.</p></form></main><script>
+document.getElementById("update-form").addEventListener("submit",async e=>{e.preventDefault();const out=document.getElementById("result"),btn=e.currentTarget.querySelector("button");btn.disabled=true;out.textContent="Publishing…";try{const res=await fetch("/api/updates",{method:"POST",headers:{"content-type":"application/json","x-admin-key":document.getElementById("key").value},body:JSON.stringify({category:document.getElementById("category").value,channel:document.getElementById("channel").value,title:document.getElementById("title").value,details:document.getElementById("details").value,version:document.getElementById("version").value,note:document.getElementById("note").value})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Posting failed");out.textContent="✅ Posted successfully to Discord!";e.currentTarget.reset();}catch(err){out.textContent="❌ "+err.message;}finally{btn.disabled=false;}});
+</script></body></html>`;
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", "http://" + (req.headers.host || "localhost"));
+  if (url.pathname === "/updates" || url.pathname === "/updates/") {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+    res.end(updatesForm());
+    return;
+  }
+  if (url.pathname === "/api/updates" && req.method === "POST") {
+    try {
+      const body = await readBody(req);
+      const adminKey = String(process.env.UPDATE_ADMIN_KEY || "");
+      if (!adminKey || !safeKeyMatch(req.headers["x-admin-key"], adminKey)) {
+        res.writeHead(401, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+        res.end(JSON.stringify({ error: "Invalid admin key. Configure UPDATE_ADMIN_KEY in Render and enter it here." }));
+        return;
+      }
+      const channels = updateChannels();
+      const webhook = channels[String(body.channel || "")];
+      if (!webhook) throw new Error("This Discord destination is not configured. Add its webhook in DISCORD_WEBHOOKS_JSON.");
+      const category = String(body.category || "📢 Announcements").slice(0, 80);
+      const title = String(body.title || "").trim().slice(0, 240);
+      const details = String(body.details || "").trim().slice(0, 5000);
+      const version = String(body.version || "").trim().slice(0, 80);
+      const note = String(body.note || "").trim().slice(0, 1500);
+      if (!title || !details) throw new Error("Please enter an update title and change details.");
+      const bullets = details.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 30).map(line => "• " + line).join("\n");
+      const embed = { title: category + " — " + title, description: bullets, color: category.includes("Bug") || category.includes("Known") ? 15158332 : category.includes("Fixed") ? 3066993 : 15844367, timestamp: new Date().toISOString(), footer: { text: "Tribulation Radio • Official Station Updates" }, fields: [] };
+      if (version) embed.fields.push({ name: "Version / Reference", value: version, inline: true });
+      if (note) embed.fields.push({ name: "Additional Note", value: note.slice(0, 1024), inline: false });
+      const response = await fetch(webhook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: "Tribulation Radio • Updates", embeds: [embed], allowed_mentions: { parse: [] } }), signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error("Discord rejected the post (HTTP " + response.status + "). Check the channel webhook.");
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      res.end(JSON.stringify({ ok: true, message: "Update posted to Discord." }));
+    } catch (error) {
+      res.writeHead(400, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      res.end(JSON.stringify({ error: error.message || "Could not publish update." }));
+    }
+    return;
+  }
   if (url.pathname === "/healthz") {
     res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
     res.end(JSON.stringify({ ok: true, service: "tribulation-radio-render-status" }));
