@@ -90,8 +90,8 @@ class UrlMusicQueue {
           if (!entry) return reject(new Error("No playable result was found for that song."));
           let url = entry.webpage_url || entry.original_url || entry.url;
           const extractor = String(entry.extractor_key || entry.extractor || info.extractor_key || "").toLowerCase();
-          if (extractor.includes("youtube") && entry.id && (!url || !/^https?:\\/\\//i.test(url))) url = "https://www.youtube.com/watch?v=" + encodeURIComponent(entry.id);
-          if (!url || !/^https?:\\/\\//i.test(url)) return reject(new Error("Search result did not provide a supported URL."));
+          if (extractor.includes("youtube") && entry.id && (!url || (!url.toLowerCase().startsWith("http://") && !url.toLowerCase().startsWith("https://")))) url = "https://www.youtube.com/watch?v=" + encodeURIComponent(entry.id);
+          if (!url || (!url.toLowerCase().startsWith("http://") && !url.toLowerCase().startsWith("https://"))) return reject(new Error("Search result did not provide a supported URL."));
           resolve({ url, title: entry.title || String(song) });
         } catch (error) { reject(new Error("Song search result could not be parsed: " + error.message)); }
       });
