@@ -5,10 +5,10 @@ on:
     branches:
       - main
 
-# Collapse rapid pushes into one final release/Discord announcement.
+# Serialize pushes so each release/Discord announcement can finish instead of being canceled.
 concurrency:
   group: tribulation-radio-main-release-announcement
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: write
