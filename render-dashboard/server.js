@@ -136,6 +136,15 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({ ok: true, service: "tribulation-radio-render-status" }));
     return;
   }
+  if (url.pathname === "/api/status" && req.method === "OPTIONS") {
+    res.writeHead(204, {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, OPTIONS",
+      "access-control-allow-headers": "content-type"
+    });
+    res.end();
+    return;
+  }
   if (url.pathname === "/api/status") {
     const result = await getRadioStatus();
     res.writeHead(200, {
@@ -151,15 +160,6 @@ const server = http.createServer(async (req, res) => {
       checkedAt: result.checkedAt,
       error: result.error
     }));
-    return;
-  }
-  if (url.pathname === "/api/status" && req.method === "OPTIONS") {
-    res.writeHead(204, {
-      "access-control-allow-origin": "*",
-      "access-control-allow-methods": "GET, OPTIONS",
-      "access-control-allow-headers": "content-type"
-    });
-    res.end();
     return;
   }
   if (url.pathname !== "/" && url.pathname !== "/status") {
