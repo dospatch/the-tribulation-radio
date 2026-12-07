@@ -185,6 +185,11 @@ class UrlMusicQueue {
     }
 
     this.stopped = false;
+    // Capture the queue state before playNext() claims the first item. It assigns
+    // current synchronously, so checking current afterward falsely labels a new
+    // request as "queued" (often at position 0) instead of "starting now".
+    const alreadyPlaying = Boolean(this.current || this.busy);
+    const priorQueuedCount = this.items.length;
     const added = tracks.map(track => ({ url: track.url, requester, title: track.title }));
     this.items.push(...added);
     if (!this.current && !this.busy) this.playNext().catch(error => console.error("URL queue start error:", error.message));
@@ -201,7 +206,7 @@ class UrlMusicQueue {
       : "**Up next:** Queue is clear.";
     await this.announce("📥 **ADDED TO TRIBULATION RADIO QUEUE**\n" + addedNames + more +
       "\n👤 Requested by <@" + requester + ">\n" + nowPlaying + "\n" + upcoming);
-    return { item: added[0], itemsAdded: added.length, position: this.current ? this.items.length : 0, queued: Boolean(this.current) };
+    return { item: added[0], itemsAdded: added.length, position: alreadyPlaying ? priorQueuedCount + 1 : 0, queued: alreadyPlaying };
   }
 
   async ensureConnection() {
