@@ -138,12 +138,13 @@ class UrlMusicQueue {
         const titleArtist = normalize(track.trackName + " " + track.artistName);
         const title = normalize(track.trackName);
         const artist = normalize(track.artistName);
-        const score = (wanted.includes(title) ? 3 : title.includes(wanted) ? 2 : 0) + (wanted.includes(artist) ? 2 : 0);
-        return { track, score, titleArtist };
+        const titleMatches = Boolean(title && (wanted.includes(title) || title.includes(wanted)));
+        const score = (titleMatches ? 3 : 0) + (wanted.includes(artist) ? 2 : 0);
+        return { track, score, titleMatches, titleArtist };
       }).sort((a, b) => b.score - a.score);
       // Do not pick an unrelated result merely because the iTunes API returned tracks.
-      // Only use a preview when the requested title or artist has a positive match.
-      const best = ranked.find(candidate => candidate.score > 0)?.track;
+      // A matching artist alone is not enough; the requested song title must match.
+      const best = ranked.find(candidate => candidate.titleMatches)?.track;
       if (best) {
         const result = {
           url: best.previewUrl,
