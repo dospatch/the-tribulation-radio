@@ -6,6 +6,7 @@ const {
   Routes
 } = require("discord.js");
 
+const fs = require("node:fs");
 const http = require("node:http");
 const crypto = require("node:crypto");
 
