@@ -498,6 +498,63 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
     if (!request) return interaction.reply({ content: "❌ Request ID not found.", ephemeral: true });
 
     if (subcommand === "approve") {
+      // Listener requests may be direct YouTube/SoundCloud/audio URLs.
+      // Approval should enqueue the submitted link, not search for a local file.
+      let submittedUrl = null;
+      try {
+        const parsed = new URL(String(request.song || "").trim());
+        if (["http:", "https:"].includes(parsed.protocol)) submittedUrl = parsed.toString();
+      } catch {}
+
+      if (submittedUrl) {
+        await interaction.deferReply({ ephemeral: true });
+        const previousRadioRunning = radio?.getStatus?.().running;
+        const previousStationRunning = station?.getStatus?.().running;
+        const previousStreamUrl = config.streamUrl;
+        try {
+          const safeUrl = await validatePlaybackUrl(submittedUrl);
+          radio?.stop();
+          station?.stop();
+          const result = await urlMusicQueue.enqueue(safeUrl, request.userId);
+          const queuePosition = result.queued ? "Queue position: **" + result.position + "**." : "Playback is starting now.";
+          if (requestLogChannel?.isTextBased()) {
+            await requestLogChannel.send({
+              content: "✅ **SONG REQUEST APPROVED • LINK ADDED TO PLAYBACK QUEUE**\\n🎵 " + safeUrl +
+                "\\n👤 Requested by <@" + request.userId + ">\\n🛡️ Approved by <@" + interaction.user.id + ">" +
+                "\\n📥 Status: " + (result.queued ? "Queued (position " + result.position + ")." : "Starting playback now.") +
+                "\\n🆔 Request ID: `" + id + "`",
+              allowedMentions: { parse: [] }
+            }).catch(() => {});
+          }
+          return interaction.editReply("✅ **Request approved and added to Tribulation Radio playback queue!**\\n🎵 " + safeUrl + "\\n" + queuePosition);
+        } catch (error) {
+          console.error("[Song request link approval] Playback enqueue failed:", error.stack || error);
+          const queue = urlMusicQueue?.getQueue?.();
+          if (previousRadioRunning && !queue?.current && !queue?.upcoming?.length) {
+            try {
+              if (previousStationRunning && station?.getStatus?.().tracks > 0) {
+                await station.start();
+                config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
+              } else {
+                config.streamUrl = previousStreamUrl || "https://streams.radiomast.io/ref-128k-mp3-stereo";
+              }
+              config.save();
+              await radio.start();
+            } catch (restoreError) {
+              console.error("[Song request link approval] Broadcast restore failed:", restoreError.message);
+            }
+          }
+          if (requestLogChannel?.isTextBased()) {
+            await requestLogChannel.send({
+              content: "⚠️ **APPROVED REQUEST • LINK COULD NOT BE QUEUED**\\n🎵 " + submittedUrl +
+                "\\n🆔 Request ID: `" + id + "`\\nDetails: " + String(error.message).slice(0, 500),
+              allowedMentions: { parse: [] }
+            }).catch(() => {});
+          }
+          return interaction.editReply("⚠️ Request was approved, but the submitted link could not be queued: " + error.message);
+        }
+      }
+
       const musicDir = path.join(__dirname, "..", "..", "music");
       const files = fs.existsSync(musicDir) ? fs.readdirSync(musicDir, { withFileTypes: true })
         .filter(entry => entry.isFile()).map(entry => path.join(musicDir, entry.name)) : [];
