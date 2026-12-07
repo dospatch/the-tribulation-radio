@@ -62,7 +62,7 @@
 <footer class="wrap footer"><span>© <span id="year"></span> Tribulation Radio. All rights reserved.</span><span>Faith. Hope. Sound. • Made for the community.</span></footer>
 <script>
 document.getElementById("year").textContent=new Date().getFullYear();
-(async function stationStatus(){
+async function stationStatus(){
  const endpoint="https://tribulation-radio-status-w5wu.onrender.com/api/status";
  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
  const led=document.getElementById("host-led");
@@ -85,8 +85,9 @@ document.getElementById("year").textContent=new Date().getFullYear();
   set("voice-status","Unable to check");
   if(led)led.classList.remove("on");
  }
-})();
-setInterval(()=>location.reload(),30000);
+}
+stationStatus();
+setInterval(stationStatus,30000);
 </script>
 </body>
 </html>
