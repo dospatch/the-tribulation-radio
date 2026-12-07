@@ -831,6 +831,8 @@ client.on("interactionCreate", async interaction => {
       }) : null;
 
       requestQueue.approve(requestId);
+      let searchQueued = false;
+      let searchedTitle = "";
       if (match) {
         station.queueFile(match, "request");
         // Switch from the external live stream to the local station engine
@@ -851,18 +853,29 @@ client.on("interactionCreate", async interaction => {
         });
         await sendSongRequestLog(interaction, "✅ SONG REQUEST APPROVED • ADDED TO STATION QUEUE", "**Song:** " + path.basename(match, path.extname(match)) + "\n**Requester:** <@" + request.userId + ">\n**Playback:** Added to station rotation queue.\n**Status:** Approved and queued.", requestId);
       } else {
-        await interaction.message.edit({
-          content: "✅ **Request approved by Radio Staff:** **" + request.song.slice(0, 180) +
-            "**\n⏳ **Not in the playback queue yet.** No matching audio file was found in the station music library. Staff must add the audio file before it can play.",
-          components: []
-        });
-        await sendSongRequestLog(interaction, "🟡 SONG REQUEST APPROVED • NOT YET QUEUED", "**Song:** " + request.song.slice(0, 180) + "\n**Requester:** <@" + request.userId + ">\n**Playback:** Not queued; audio file is missing from the station library.\n**Status:** Approved, awaiting audio.", requestId);
+        try {
+          const result = await urlMusicQueue.enqueueSearch(request.song, request.userId);
+          searchQueued = true;
+          searchedTitle = result.searchedTitle || request.song;
+          await interaction.message.edit({
+            content: "✅ **Request approved and added to playback queue.**\n🎵 **" + searchedTitle.slice(0, 180) + "** • Requested by <@" + request.userId + ">\n" + (result.queued ? "📥 Added to the queue." : "▶️ Starting playback now.") + "\nRequest ID: " + requestId,
+            components: []
+          });
+          await sendSongRequestLog(interaction, "✅ SONG REQUEST APPROVED • SEARCHED & QUEUED", "**Song requested:** " + request.song.slice(0, 180) + "\n**Matched source:** " + searchedTitle.slice(0, 180) + "\n**Requester:** <@" + request.userId + ">\n**Playback:** " + (result.queued ? "Added to queue." : "Starting now.") + "\n**Status:** Approved and queued.", requestId);
+        } catch (error) {
+          console.error("Song title search/queue failed:", error.message);
+          await interaction.message.edit({
+            content: "✅ **Request approved by Radio Staff:** **" + request.song.slice(0, 180) + "**\n⚠️ **Could not find a playable source, so it was not queued.** Staff may submit a direct audio URL or playlist link.\nRequest ID: " + requestId,
+            components: []
+          });
+          await sendSongRequestLog(interaction, "🟡 SONG REQUEST APPROVED • SOURCE UNAVAILABLE", "**Song:** " + request.song.slice(0, 180) + "\n**Requester:** <@" + request.userId + ">\n**Playback:** Title search did not resolve to a playable source.\n**Error:** " + error.message.slice(0, 300) + "\n**Status:** Approved, not queued.", requestId);
+        }
       }
 
       const requester = await client.users.fetch(request.userId).catch(() => null);
-      await requester?.send(match
-        ? "✅ Your Tribulation Radio request was approved and added to the station rotation: **" + request.song.slice(0, 180) + "**"
-        : "✅ Your Tribulation Radio request was approved. The station needs its audio file before it can play: **" + request.song.slice(0, 180) + "**"
+      await requester?.send(match || searchQueued
+        ? "✅ Your Tribulation Radio request was approved and queued for playback: **" + (searchedTitle || request.song).slice(0, 180) + "**"
+        : "✅ Your Tribulation Radio request was approved, but no playable source was found yet: **" + request.song.slice(0, 180) + "**"
       ).catch(() => {});
       return;
     }
