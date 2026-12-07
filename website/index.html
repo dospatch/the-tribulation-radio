@@ -29,6 +29,16 @@
 @media(max-width:780px){.station-logo{height:145px;width:min(100%,245px)}.nav{padding:14px 0}.brand{letter-spacing:.05em;font-size:11px}.nav>.btn{padding:10px 12px;font-size:12px}.station-card{padding:22px;border-radius:22px}}
 @media(prefers-reduced-motion:reduce){.status-dot{animation:none}.card,.step,.update{transition:none}}
 
+
+/* Live status cards */
+.live-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.live-tile{border:1px solid var(--line);border-radius:17px;padding:19px 21px;background:linear-gradient(145deg,var(--panel2),var(--panel))}
+.live-label{color:#91a0b2;font-size:10px;letter-spacing:.14em;font-weight:850;text-transform:uppercase}
+.live-value{font-size:18px;font-weight:850;margin-top:7px;overflow-wrap:anywhere}
+.live-hint{font-size:12px;color:var(--muted);margin-top:4px}
+.live-led{display:inline-block;width:8px;height:8px;border-radius:50%;background:#8b96a5;margin-right:7px}
+.live-led.on{background:#8bd4a5;box-shadow:0 0 11px #8bd4a5}
+@media(max-width:780px){.live-strip{grid-template-columns:1fr}.live-tile{padding:17px}}
 </style>
 </head>
 <body>
@@ -42,6 +52,7 @@
 <div><div class="eyebrow">A station built on faith & hope</div><h1>Faith. Hope.<br><span>Sound.</span></h1><p class="lead">A community-centered radio experience bringing uplifting music, encouragement, and people together. Pull up, feel welcome, and leave encouraged.</p><div class="actions"><a class="btn primary" href="#listen">♫ Discover the station</a><a class="btn" href="#community">✦ Find your community</a></div><p class="note">The public audio stream is available in the player below. Press play to listen, or join our Discord community using the permanent invite.</p></div>
 <div class="station-card" id="listen"><div class="station-top"><span class="status"><span class="status-dot"></span> TRIBULATION RADIO</span><span class="muted" style="font-size:11px">STATION • ONLINE HOME</span></div><div class="station-art" aria-hidden="true"><img class="station-logo" src="/tribulation-radio-logo.svg" alt="The Tribulation Kidz — Tribulation Radio logo"></div><h2>Stay encouraged.</h2><p>Good music. A hopeful message. A connected community.</p><div class="player"><div class="player-line"><strong>LIVE WEB PLAYER</strong><span>Radio stream</span></div><audio class="live-audio" controls preload="none" aria-label="Tribulation Radio live audio stream" src="https://streams.radiomast.io/ref-128k-mp3-stereo">Your browser does not support the audio player. <a href="https://streams.radiomast.io/ref-128k-mp3-stereo">Open the live stream</a>.</audio><div class="player-line"><span>Faith • Hope • Sound</span><a href="https://streams.radiomast.io/ref-128k-mp3-stereo" target="_blank" rel="noopener">Open stream ↗</a></div></div></div>
 </section>
+<section class="wrap section" id="live-status"><div class="section-head"><div><div class="eyebrow">Connected station feed</div><h2>On air, right now.</h2></div><p class="muted">Current station information pulled from the radio host. Updates about every 30 seconds.</p></div><div class="live-strip"><article class="live-tile"><div class="live-label"><span id="host-led" class="live-led"></span>Host status</div><div id="host-status" class="live-value">Checking station…</div><div id="host-checked" class="live-hint">Connecting to status service</div></article><article class="live-tile"><div class="live-label">🎶 Now playing</div><div id="now-playing" class="live-value">Waiting for station data…</div><div id="track-source" class="live-hint">Live track metadata when available</div></article><article class="live-tile"><div class="live-label">🔊 Discord voice</div><div id="voice-status" class="live-value">Checking…</div><div class="live-hint"><a href="/status.html">Open full station dashboard ↗</a></div></article></div></section>
 <section class="wrap section" id="about"><div class="section-head"><div><div class="eyebrow">More than a radio station</div><h2>A place to tune in and belong.</h2></div><p class="muted">Whether you’re here for the sound, encouragement, faith, or friendships—there’s room for you here.</p></div><div class="cards"><article class="card"><div class="icon">🎶</div><h3>Uplifting sound</h3><p>Discover music and audio built around positivity, encouragement, and inspiration.</p></article><article class="card"><div class="icon">🙏</div><h3>Faith & encouragement</h3><p>Find messages that remind you to hold on to hope and keep moving forward.</p></article><article class="card"><div class="icon">🤝</div><h3>Community first</h3><p>Connect with listeners, share conversations, and become part of the station family.</p></article></div></section>
 <section class="wrap section" id="experience"><div class="section-head"><div><div class="eyebrow">Your journey here</div><h2>Easy to find your place.</h2></div><p class="muted">We’re shaping the station and community to make it welcoming for new listeners.</p></div><div class="steps"><article class="step"><span class="step-number">01 / TUNE IN</span><h3>Discover the station</h3><p>Use the built-in web player to listen to the public station stream. If playback does not start, press play and check your device volume.</p></article><article class="step"><span class="step-number">02 / CONNECT</span><h3>Meet the community</h3><p>Join the Tribulation Radio Discord community using our permanent invite link.</p></article><article class="step"><span class="step-number">03 / STAY ENCOURAGED</span><h3>Be part of the journey</h3><p>Enjoy updates, uplifting content, and a community built on hope.</p></article></div></section>
 <section class="wrap section" id="programming"><div class="section-head"><div><div class="eyebrow">A little inspiration in your day</div><h2>Programming with purpose.</h2></div><p class="muted">These are planned show formats—broadcast times will be posted once the live schedule is confirmed.</p></div><div class="cards"><article class="card"><div class="icon">☀️</div><h3>Daily Faith & Encouragement</h3><p>Short uplifting thoughts, reminders of hope, and positive messages to start or reset your day.</p></article><article class="card"><div class="icon">🎙️</div><h3>Praise & Worship</h3><p>A planned music feature focused on worship, gospel sounds, and songs that lift the spirit.</p></article><article class="card"><div class="icon">💬</div><h3>Community Spotlight</h3><p>Listener stories, encouragement, and community highlights celebrating the people behind the station.</p></article></div></section>
@@ -49,6 +60,33 @@
 <section class="wrap section" id="updates"><div class="section-head"><div><div class="eyebrow">Station updates</div><h2>The next chapter starts here.</h2></div><p class="muted">Follow station progress and check the live status dashboard. The web audio stream is already wired to the public stream endpoint.</p></div><div class="updates"><article class="update"><span class="update-tag">LISTEN</span><h3>Public audio stream connected</h3><p>The homepage player uses the public Radio Mast audio stream. Playback is controlled by the listener’s browser.</p></article><article class="update"><span class="update-tag">COMMUNITY</span><h3>Official Discord invite</h3><p>Join our Discord with the permanent invite link and connect with station listeners.</p></article></div></section>
 </main>
 <footer class="wrap footer"><span>© <span id="year"></span> Tribulation Radio. All rights reserved.</span><span>Faith. Hope. Sound. • Made for the community.</span></footer>
-<script>document.getElementById("year").textContent=new Date().getFullYear();</script>
+<script>
+document.getElementById("year").textContent=new Date().getFullYear();
+(async function stationStatus(){
+ const endpoint="https://tribulation-radio-status-w5wu.onrender.com/api/status";
+ const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+ const led=document.getElementById("host-led");
+ try{
+  const response=await fetch(endpoint,{cache:"no-store"});
+  if(!response.ok)throw new Error("Status endpoint returned "+response.status);
+  const result=await response.json(), data=result.data||{}, station=data.station||{};
+  const online=!result.stale&&data.status==="online", live=!result.stale&&data.radio==="live";
+  set("host-status",result.stale?"Last known status":online?"Host connected":data.status||"Host unavailable");
+  set("host-checked",result.checkedAt?"Last checked "+new Date(result.checkedAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"No check timestamp");
+  set("now-playing",station.currentTrack&&station.currentTrack.title?station.currentTrack.title:live?"Tribulation Radio live stream":"Waiting for broadcast audio");
+  set("track-source",station.currentTrack&&station.currentTrack.title?"Track metadata from station host":live?"Broadcast is marked live":"Track information is not currently available");
+  set("voice-status",result.stale?"Last known: "+(data.voice||"unknown"):data.voice||"Unknown");
+  if(led)led.classList.toggle("on",online&&live);
+ }catch(error){
+  set("host-status","Status temporarily unavailable");
+  set("host-checked","The status service may be waking up");
+  set("now-playing","Track metadata unavailable");
+  set("track-source","The public audio player can still be tried above");
+  set("voice-status","Unable to check");
+  if(led)led.classList.remove("on");
+ }
+})();
+setInterval(()=>location.reload(),30000);
+</script>
 </body>
 </html>
