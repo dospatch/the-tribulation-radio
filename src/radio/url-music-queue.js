@@ -71,6 +71,40 @@ class UrlMusicQueue {
     });
   }
 
+  async resolveSongSearch(song) {
+    return new Promise((resolve, reject) => {
+      const child = ytdlp.exec("ytsearch1:" + String(song || "").trim(), {
+        dumpSingleJson: true, skipDownload: true, quiet: true, noWarnings: true,
+        forceIpv4: true, socketTimeout: 30, retries: 2, jsRuntimes: "node"
+      });
+      let output = "";
+      let errors = "";
+      child.stdout?.on("data", chunk => { output += chunk.toString(); });
+      child.stderr?.on("data", chunk => { errors += chunk.toString(); });
+      child.on("error", reject);
+      child.on("close", code => {
+        if (code !== 0) return reject(new Error(errors.trim() || "Song search could not find a playable source."));
+        try {
+          const info = JSON.parse(output);
+          const entry = (Array.isArray(info.entries) ? info.entries : [info]).find(item => item && (item.webpage_url || item.original_url || item.url || item.id));
+          if (!entry) return reject(new Error("No playable result was found for that song."));
+          let url = entry.webpage_url || entry.original_url || entry.url;
+          const extractor = String(entry.extractor_key || entry.extractor || info.extractor_key || "").toLowerCase();
+          if (extractor.includes("youtube") && entry.id && (!url || !/^https?:\\/\\//i.test(url))) url = "https://www.youtube.com/watch?v=" + encodeURIComponent(entry.id);
+          if (!url || !/^https?:\\/\\//i.test(url)) return reject(new Error("Search result did not provide a supported URL."));
+          resolve({ url, title: entry.title || String(song) });
+        } catch (error) { reject(new Error("Song search result could not be parsed: " + error.message)); }
+      });
+    });
+  }
+
+  async enqueueSearch(song, requester) {
+    const result = await this.resolveSongSearch(song);
+    const queued = await this.enqueue(result.url, requester);
+    queued.item.title = result.title || queued.item.title;
+    return { ...queued, item: queued.item, searchedTitle: result.title };
+  }
+
   async enqueue(url, requester) {
     const { validatePlaybackUrl } = require("./url-safety");
     const safeUrl = await validatePlaybackUrl(url);
