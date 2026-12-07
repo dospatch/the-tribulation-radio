@@ -47,6 +47,12 @@ const station = new StationEngine({
 
 const discordRest = new REST({ version: "10" }).setToken(config.token);
 
+async function sendSongRequestLog(interaction, title, description, requestId) {
+  const channel = (config.requestChannelId ? await client.channels.fetch(config.requestChannelId).catch(() => null) : null) || interaction.guild.channels.cache.find(ch => ch.name.toLowerCase().replace(/[^a-z0-9]/g, "") === "songrequests" && ch.isTextBased());
+  if (!channel?.isTextBased()) { console.warn("[Song request log] Song Requests channel unavailable."); return; }
+  await channel.send({ embeds: [{ title, description, fields: [{ name: "Request ID", value: "`" + requestId + "`", inline: true }, { name: "Handled by", value: "<@" + interaction.user.id + ">", inline: true }], timestamp: new Date().toISOString() }], allowedMentions: { parse: [] } }).catch(error => console.error("[Song request log] Could not post:", error.message));
+}
+
 // Publish real song/playlist metadata received from the station's ICY stream.
 // Edit one persistent Now Playing post rather than flooding the channel.
 let lastExternalTrackTitle = "";
@@ -777,6 +783,7 @@ client.on("interactionCreate", async interaction => {
           content: "❌ **Request rejected by Radio Staff.** Request ID: " + requestId + " • **" + request.song.slice(0, 180) + "**",
           components: []
         });
+        await sendSongRequestLog(interaction, "❌ SONG REQUEST REJECTED", "**Song:** " + request.song.slice(0, 180) + "\n**Requester:** <@" + request.userId + ">\n**Status:** Rejected by staff.", requestId);
         const requester = await client.users.fetch(request.userId).catch(() => null);
         await requester?.send("❌ Your Tribulation Radio song request was rejected by staff: **" + request.song.slice(0, 180) + "**").catch(() => {});
         return;
@@ -802,6 +809,7 @@ client.on("interactionCreate", async interaction => {
               "\n🎵 " + request.song.slice(0, 180) + " • Request ID: " + requestId,
             components: []
           });
+          await sendSongRequestLog(interaction, "✅ SONG REQUEST APPROVED • ADDED TO QUEUE", "**Song/link:** " + request.song.slice(0, 180) + "\n**Requester:** <@" + request.userId + ">\n**Playback:** " + (result.queued ? "Queued at position " + result.position + "." : "Starting now.") + "\n**Status:** Approved and queued for playback.", requestId);
           const requester = await client.users.fetch(request.userId).catch(() => null);
           await requester?.send("✅ Your Tribulation Radio request was approved and queued: **" + request.song.slice(0, 180) + "**").catch(() => {});
           return;
@@ -835,17 +843,19 @@ client.on("interactionCreate", async interaction => {
         config.save();
         await radio.start();
         await interaction.message.edit({
-          content: "✅ **Request approved and added to station rotation.** 🎵 **" +
+          content: "✅ **Request approved and added to the station queue/rotation.** 🎵 **" +
             path.basename(match, path.extname(match)) + "** • Requested by <@" + request.userId +
             "> • Request ID: " + requestId,
           components: []
         });
+        await sendSongRequestLog(interaction, "✅ SONG REQUEST APPROVED • ADDED TO STATION QUEUE", "**Song:** " + path.basename(match, path.extname(match)) + "\n**Requester:** <@" + request.userId + ">\n**Playback:** Added to station rotation queue.\n**Status:** Approved and queued.", requestId);
       } else {
         await interaction.message.edit({
           content: "✅ **Request approved by Radio Staff:** **" + request.song.slice(0, 180) +
-            "**\n⚠️ I couldn't find a matching audio file in the station music library, so it is approved but not queued for playback yet. Staff can add the song file to the music library.",
+            "**\n⏳ **Not in the playback queue yet.** No matching audio file was found in the station music library. Staff must add the audio file before it can play.",
           components: []
         });
+        await sendSongRequestLog(interaction, "🟡 SONG REQUEST APPROVED • NOT YET QUEUED", "**Song:** " + request.song.slice(0, 180) + "\n**Requester:** <@" + request.userId + ">\n**Playback:** Not queued; audio file is missing from the station library.\n**Status:** Approved, awaiting audio.", requestId);
       }
 
       const requester = await client.users.fetch(request.userId).catch(() => null);
