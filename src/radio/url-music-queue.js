@@ -77,7 +77,7 @@ class UrlMusicQueue {
 
     // YouTube search may be blocked by automated sign-in checks on hosted servers.
     // Try SoundCloud's public search as a second source without requiring account cookies.
-    const searchPrefixes = ["ytsearch1:", "scsearch1:"];
+    const searchPrefixes = ["scsearch1:", "ytsearch1:"];
     const errors = [];
 
     for (const prefix of searchPrefixes) {
