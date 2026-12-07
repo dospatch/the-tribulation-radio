@@ -514,17 +514,26 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
           (config.chatChannelId && interaction.guild.channels.cache.get(config.chatChannelId));
         if (queueNotice?.isTextBased()) {
           await queueNotice.send({
-            content: "📥 **Song request added to Tribulation Radio rotation:** 🎵 **" +
+            content: "📥 **Song request added to Tribulation Radio station queue/rotation:** 🎵 **" +
               request.song + "** • Requested by <@" + request.userId + ">",
             allowedMentions: { parse: [], users: [] }
           }).catch(() => {});
         }
-        return interaction.reply({ content: "✅ Request approved and queued for rotation.\\n🎵 **" + request.song + "**", ephemeral: true });
+        const requestLogChannel = (config.requestChannelId ? interaction.guild.channels.cache.get(config.requestChannelId) : null) ||
+          interaction.guild.channels.cache.find(ch => ch.name.toLowerCase().replace(/[^a-z0-9]/g, "") === "songrequests" && ch.isTextBased());
+        if (requestLogChannel?.isTextBased()) await requestLogChannel.send({ content: "✅ **SONG REQUEST APPROVED • ADDED TO STATION QUEUE**\\n🎵 **" + request.song + "**\\n👤 Requested by <@" + request.userId + ">\\n🛡️ Approved by <@" + interaction.user.id + ">\\n📥 Status: Queued for station rotation.\\n🆔 Request ID: `" + id + "`", allowedMentions: { parse: [] } }).catch(() => {});
+        return interaction.reply({ content: "✅ Request approved and added to the station queue/rotation.\\n🎵 **" + request.song + "**", ephemeral: true });
       }
 
-      return interaction.reply({ content: "✅ Request approved.\\n⚠️ No matching local audio file was found in `music/`.", ephemeral: true });
+      const requestLogChannel = (config.requestChannelId ? interaction.guild.channels.cache.get(config.requestChannelId) : null) ||
+        interaction.guild.channels.cache.find(ch => ch.name.toLowerCase().replace(/[^a-z0-9]/g, "") === "songrequests" && ch.isTextBased());
+      if (requestLogChannel?.isTextBased()) await requestLogChannel.send({ content: "🟡 **SONG REQUEST APPROVED • NOT YET QUEUED**\\n🎵 **" + request.song + "**\\n👤 Requested by <@" + request.userId + ">\\n🛡️ Approved by <@" + interaction.user.id + ">\\n⏳ Status: Approved, but not queued because the audio file is not in the station music library.\\n🆔 Request ID: `" + id + "`", allowedMentions: { parse: [] } }).catch(() => {});
+      return interaction.reply({ content: "✅ Request approved.\\n⏳ **Not added to the playback queue yet:** no matching audio file was found in the station music library.", ephemeral: true });
     }
 
+    const requestLogChannel = (config.requestChannelId ? interaction.guild.channels.cache.get(config.requestChannelId) : null) ||
+      interaction.guild.channels.cache.find(ch => ch.name.toLowerCase().replace(/[^a-z0-9]/g, "") === "songrequests" && ch.isTextBased());
+    if (requestLogChannel?.isTextBased()) await requestLogChannel.send({ content: "❌ **SONG REQUEST REJECTED**\\n🎵 **" + request.song + "**\\n👤 Requested by <@" + request.userId + ">\\n🛡️ Rejected by <@" + interaction.user.id + ">\\n🆔 Request ID: `" + id + "`", allowedMentions: { parse: [] } }).catch(() => {});
     return interaction.reply({ content: "❌ Request rejected: **" + request.song + "**", ephemeral: true });
   }
   if (subcommand === "panel") {
