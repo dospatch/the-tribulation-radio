@@ -141,7 +141,9 @@ class UrlMusicQueue {
         const score = (wanted.includes(title) ? 3 : title.includes(wanted) ? 2 : 0) + (wanted.includes(artist) ? 2 : 0);
         return { track, score, titleArtist };
       }).sort((a, b) => b.score - a.score);
-      const best = ranked[0]?.track;
+      // Do not pick an unrelated result merely because the iTunes API returned tracks.
+      // Only use a preview when the requested title or artist has a positive match.
+      const best = ranked.find(candidate => candidate.score > 0)?.track;
       if (best) {
         const result = {
           url: best.previewUrl,
@@ -151,7 +153,7 @@ class UrlMusicQueue {
         console.log("[Radio song search] Resolved", query, "via iTunes preview:", result.title);
         return result;
       }
-      errors.push("iTunes Search: no preview clip found for this title.");
+      errors.push("iTunes Search: no confident title/artist match or preview clip found.");
     } catch (error) {
       errors.push("iTunes Search: " + error.message);
     }
