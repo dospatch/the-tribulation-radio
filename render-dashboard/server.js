@@ -136,6 +136,32 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({ ok: true, service: "tribulation-radio-render-status" }));
     return;
   }
+  if (url.pathname === "/api/status") {
+    const result = await getRadioStatus();
+    res.writeHead(200, {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, OPTIONS",
+      "access-control-max-age": "86400"
+    });
+    res.end(JSON.stringify({
+      data: result.data,
+      stale: result.stale,
+      checkedAt: result.checkedAt,
+      error: result.error
+    }));
+    return;
+  }
+  if (url.pathname === "/api/status" && req.method === "OPTIONS") {
+    res.writeHead(204, {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, OPTIONS",
+      "access-control-allow-headers": "content-type"
+    });
+    res.end();
+    return;
+  }
   if (url.pathname !== "/" && url.pathname !== "/status") {
     res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
     res.end("Not Found");
