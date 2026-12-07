@@ -508,6 +508,8 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
 
       if (submittedUrl) {
         await interaction.deferReply({ ephemeral: true });
+        const requestLogChannelForUrl = (config.requestChannelId ? interaction.guild.channels.cache.get(config.requestChannelId) : null) ||
+          interaction.guild.channels.cache.find(ch => ch.name.toLowerCase().replace(/[^a-z0-9]/g, "") === "songrequests" && ch.isTextBased());
         const previousRadioRunning = radio?.getStatus?.().running;
         const previousStationRunning = station?.getStatus?.().running;
         const previousStreamUrl = config.streamUrl;
@@ -517,8 +519,8 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
           station?.stop();
           const result = await urlMusicQueue.enqueue(safeUrl, request.userId);
           const queuePosition = result.queued ? "Queue position: **" + result.position + "**." : "Playback is starting now.";
-          if (requestLogChannel?.isTextBased()) {
-            await requestLogChannel.send({
+          if (requestLogChannelForUrl?.isTextBased()) {
+            await requestLogChannelForUrl.send({
               content: "✅ **SONG REQUEST APPROVED • LINK ADDED TO PLAYBACK QUEUE**\\n🎵 " + safeUrl +
                 "\\n👤 Requested by <@" + request.userId + ">\\n🛡️ Approved by <@" + interaction.user.id + ">" +
                 "\\n📥 Status: " + (result.queued ? "Queued (position " + result.position + ")." : "Starting playback now.") +
@@ -544,8 +546,8 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
               console.error("[Song request link approval] Broadcast restore failed:", restoreError.message);
             }
           }
-          if (requestLogChannel?.isTextBased()) {
-            await requestLogChannel.send({
+          if (requestLogChannelForUrl?.isTextBased()) {
+            await requestLogChannelForUrl.send({
               content: "⚠️ **APPROVED REQUEST • LINK COULD NOT BE QUEUED**\\n🎵 " + submittedUrl +
                 "\\n🆔 Request ID: `" + id + "`\\nDetails: " + String(error.message).slice(0, 500),
               allowedMentions: { parse: [] }
