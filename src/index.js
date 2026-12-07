@@ -901,12 +901,25 @@ client.on("interactionCreate", async interaction => {
     }
 
     if (interaction.customId === "radio_listen") {
-      // This public button is informational only. Station configuration and
-      // playback controls are reserved for authorized staff slash commands.
+      const memberVoiceChannelId = interaction.member?.voice?.channelId || null;
+      const configuredVoiceChannelId = String(config.voiceChannelId || "").trim();
+      const radioStatus = radio.getStatus();
+
+      let listenMessage;
+      if (!configuredVoiceChannelId) {
+        listenMessage = "🔴 The radio voice channel has not been configured yet. Please contact Radio Staff.";
+      } else if (memberVoiceChannelId === configuredVoiceChannelId) {
+        listenMessage = radioStatus.running && radioStatus.connected
+          ? "✅ You're already in the **Tribulation Radio** voice channel! The station is live—keep listening. 📻🎶"
+          : "✅ You're in the **Tribulation Radio** voice channel, but the station is not currently connected. Please contact Radio Staff.";
+      } else if (memberVoiceChannelId) {
+        listenMessage = "🔊 You're in a different voice channel. Please join <#" + configuredVoiceChannelId + "> to listen to **Tribulation Radio**.";
+      } else {
+        listenMessage = "🔊 To listen, join <#" + configuredVoiceChannelId + "> voice channel. If the station is offline, please contact Radio Staff.";
+      }
+
       return interaction.reply({
-        content: config.voiceChannelId
-          ? "🔊 To listen, join the **Tribulation Radio** voice channel. If the station is offline, please contact Radio Staff."
-          : "🔴 The radio voice channel has not been configured yet.",
+        content: listenMessage,
         flags: 64
       });
     }
