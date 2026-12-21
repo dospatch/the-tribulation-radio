@@ -617,6 +617,19 @@ client.once("ready", async () => {
     }
   }
 
+  // Resume pending listener/DJ links after a restart. The currently playing
+  // item is intentionally not persisted; only upcoming items are restored.
+  const pendingQueueCount = urlMusicQueue.getQueue().count;
+  if (pendingQueueCount && config.voiceChannelId) {
+    radio.stop();
+    station.stop();
+    automation.stop();
+    const resumedCount = await urlMusicQueue.resumePersistedQueue();
+    console.log("[Radio queue] Resumed", resumedCount, "pending item(s) after startup.");
+  } else if (pendingQueueCount) {
+    console.warn("[Radio queue] Saved items are waiting; configure RADIO_VOICE_CHANNEL_ID to resume playback.");
+  }
+
   // When playlist URLs are configured, play them through the URL queue even if no local station files exist.
   if (Array.isArray(config.playlistUrls) && config.playlistUrls.length) {
     radio.stop();
