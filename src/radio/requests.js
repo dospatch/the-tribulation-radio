@@ -10,8 +10,10 @@ class RequestQueue {
 
   load() {
     try {
-      this.requests = JSON.parse(fs.readFileSync(this.file, "utf8"));
-      if (!Array.isArray(this.requests)) this.requests = [];
+      const saved = JSON.parse(fs.readFileSync(this.file, "utf8"));
+      this.requests = Array.isArray(saved)
+        ? saved.filter(request => request && typeof request.id === "string" && typeof request.userId === "string" && typeof request.song === "string")
+        : [];
     } catch {
       this.requests = [];
     }
@@ -19,7 +21,32 @@ class RequestQueue {
 
   save() {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    fs.writeFileSync(this.file, JSON.stringify(this.requests, null, 2));
+    // Keep the request history bounded and replace the file atomically so an
+    // interrupted write cannot leave the request queue half-written.
+    this.requests = this.requests.slice(-1000);
+    const temporaryFile = this.file + ".tmp";
+    fs.writeFileSync(temporaryFile, JSON.stringify(this.requests, null, 2));
+    fs.renameSync(temporaryFile, this.file);
+  }
+
+  checkEligibility(userId, song, cooldownMs = 60000) {
+    const now = Date.now();
+    const normalizedSong = String(song || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const duplicate = this.requests.find(request =>
+      request.userId === userId &&
+      request.status === "pending" &&
+      String(request.song || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() === normalizedSong
+    );
+    if (duplicate) return { allowed: false, reason: "duplicate", requestId: duplicate.id };
+
+    const latest = this.requests
+      .filter(request => request.userId === userId)
+      .map(request => Date.parse(request.createdAt))
+      .filter(Number.isFinite)
+      .reduce((max, timestamp) => Math.max(max, timestamp), 0);
+    const remainingMs = Math.max(0, latest + cooldownMs - now);
+    if (remainingMs > 0) return { allowed: false, reason: "cooldown", remainingSeconds: Math.ceil(remainingMs / 1000) };
+    return { allowed: true };
   }
 
   add({ userId, username, song }) {
