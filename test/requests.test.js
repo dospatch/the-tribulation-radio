@@ -28,6 +28,19 @@ test("a listener cannot submit another request during the cooldown", () => {
   }
 });
 
+test("staff rejection does not reset the listener cooldown", () => {
+  const fixture = createQueue();
+  try {
+    const request = fixture.queue.add({ userId: "listener-3", username: "Listener Three", song: "Song Three" });
+    fixture.queue.reject(request.id);
+    const result = fixture.queue.checkEligibility("listener-3", "Song Four", 60000);
+    assert.equal(result.allowed, false);
+    assert.equal(result.reason, "cooldown");
+  } finally {
+    fixture.cleanup();
+  }
+});
+
 test("a duplicate pending request is blocked with its request ID", () => {
   const fixture = createQueue();
   try {
