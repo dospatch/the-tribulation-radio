@@ -55,26 +55,40 @@ async function sendSongRequestLog(interaction, title, description, requestId) {
   await channel.send({ embeds: [{ title, description, fields: [{ name: "Request ID", value: "`" + requestId + "`", inline: true }, { name: "Handled by", value: "<@" + interaction.user.id + ">", inline: true }], timestamp: new Date().toISOString() }], allowedMentions: { parse: [] } }).catch(error => console.error("[Song request log] Could not post:", error.message));
 }
 
+// Maintain one editable Now Playing message in each configured channel.
+// Discord REST is used so the voice-channel text chat can be updated as well.
+async function upsertNowPlaying(channelId, configKey, payload, label) {
+  if (!channelId) return null;
+  if (config[configKey]) {
+    try {
+      return await discordRest.patch(Routes.channelMessage(channelId, config[configKey]), { body: payload });
+    } catch (error) {
+      console.warn("[Now Playing] Saved message could not be edited; creating a replacement:", error.message);
+    }
+  }
+  try {
+    const message = await discordRest.post(Routes.channelMessages(channelId), { body: payload });
+    if (message?.id) {
+      config[configKey] = message.id;
+      config.save();
+    }
+    return message;
+  } catch (error) {
+    console.error("[Now Playing] Could not publish to", label + ":", error.message);
+    return null;
+  }
+}
+
 // Publish real song/playlist metadata received from the station's ICY stream.
-// Edit one persistent Now Playing post rather than flooding the channel.
 let lastExternalTrackTitle = "";
 radio.onTrackChange = async title => {
   const cleanTitle = String(title || "").trim().slice(0, 240);
   if (!cleanTitle || cleanTitle === lastExternalTrackTitle) return;
   lastExternalTrackTitle = cleanTitle;
-
-  const channel = config.statusChannelId
-    ? await client.channels.fetch(config.statusChannelId).catch(() => null)
-    : null;
-  if (!channel?.isTextBased()) {
-    console.warn("[Radio metadata] Now Playing channel is not configured or unavailable.");
-    return;
-  }
-
-  const payload = {
+  await upsertNowPlaying(config.statusChannelId, "nowPlayingMessageId", {
     embeds: [{
       title: "🎶 TRIBULATION RADIO • NOW PLAYING",
-      description: "**" + cleanTitle.replace(/\*/g, "\\*") + "**",
+      description: "**" + cleanTitle.replace(/\\*/g, "\\\\*") + "**",
       fields: [
         { name: "📻 STATION", value: "Tribulation Radio • LIVE", inline: true },
         { name: "🎵 SOURCE", value: "Live stream metadata", inline: true }
@@ -82,23 +96,7 @@ radio.onTrackChange = async title => {
       footer: { text: "This post updates automatically when the song changes." },
       timestamp: new Date().toISOString()
     }]
-  };
-
-  try {
-    let message = config.nowPlayingMessageId
-      ? await channel.messages.fetch(config.nowPlayingMessageId).catch(() => null)
-      : null;
-    if (message) {
-      await message.edit(payload);
-    } else {
-      message = await channel.send(payload);
-      config.nowPlayingMessageId = message.id;
-      config.save();
-    }
-    console.log("[Radio metadata] Now Playing message updated:", cleanTitle);
-  } catch (error) {
-    console.error("[Radio metadata] Could not update Now Playing post:", error.message);
-  }
+  }, "status channel");
 };
 
 station.onTrackStart = async track => {
@@ -106,43 +104,36 @@ station.onTrackStart = async track => {
     const request = requestQueue.findApprovedBySong(track.title);
     if (request) requestQueue.markPlayed(request.id);
   }
-  const channel = config.statusChannelId
-    ? await client.channels.fetch(config.statusChannelId).catch(() => null)
-    : null;
-  if (channel) {
-    await channel.send({
-      embeds: [{
-        title: "🎵 NOW PLAYING",
-        description: "**" + track.title + "**",
-        fields: [
-          { name: "📻 TYPE", value: track.type, inline: true },
-          { name: "🟢 STATUS", value: "LIVE • 24/7", inline: true }
-        ],
-        footer: { text: "📻 Tribulation Radio • Broadcasting 24/7" },
-        timestamp: new Date().toISOString()
-      }]
-    }).catch(() => {});
-  }
-
-  // Publish each track change in the configured Discord voice-channel chat.
-  if (config.voiceChannelId) {
-    await discordRest.post(Routes.channelMessages(config.voiceChannelId), {
-      body: {
-        embeds: [{
-          title: "🎶 NOW PLAYING • TRIBULATION RADIO",
-          description: "**" + track.title + "**",
-          fields: [
-            { name: "📻 STATION", value: "Tribulation Radio", inline: true },
-            { name: "🟢 ON AIR", value: "Live broadcast", inline: true }
-          ],
-          footer: { text: "Updates appear here whenever the song changes." },
-          timestamp: new Date().toISOString()
-        }]
-      }
-    }).catch(error => {
-      console.warn("Could not post Now Playing to voice-channel chat:", error.message);
-    });
-  }
+  const title = String(track.title || "Unknown track").slice(0, 240).replace(/\\*/g, "\\\\*");
+  const timestamp = new Date().toISOString();
+  const statusPayload = {
+    embeds: [{
+      title: "🎵 NOW PLAYING",
+      description: "**" + title + "**",
+      fields: [
+        { name: "📻 TYPE", value: String(track.type || "Station").slice(0, 100), inline: true },
+        { name: "🟢 STATUS", value: "LIVE • 24/7", inline: true }
+      ],
+      footer: { text: "📻 Tribulation Radio • This panel updates automatically." },
+      timestamp
+    }]
+  };
+  const voicePayload = {
+    embeds: [{
+      title: "🎶 NOW PLAYING • TRIBULATION RADIO",
+      description: "**" + title + "**",
+      fields: [
+        { name: "📻 STATION", value: "Tribulation Radio", inline: true },
+        { name: "🟢 ON AIR", value: "Live broadcast", inline: true }
+      ],
+      footer: { text: "This post updates automatically whenever the song changes." },
+      timestamp
+    }]
+  };
+  await Promise.all([
+    upsertNowPlaying(config.statusChannelId, "nowPlayingMessageId", statusPayload, "status channel"),
+    upsertNowPlaying(config.voiceChannelId, "voiceNowPlayingMessageId", voicePayload, "voice-channel chat")
+  ]);
 };
 
 const automation = new StationAutomation({
