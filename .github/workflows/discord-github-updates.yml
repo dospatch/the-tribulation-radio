@@ -1,11 +1,11 @@
-name: Tribulation Radio — Discord GitHub Announcements & Releases
+name: Tribulation Radio — Discord Releases & Deployment Reports
 
 on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
-# Serialize pushes so each release/Discord announcement can finish instead of being canceled.
 concurrency:
   group: tribulation-radio-main-release-announcement
   cancel-in-progress: false
@@ -15,18 +15,34 @@ permissions:
 
 jobs:
   release:
-    name: Create automatic versioned release
+    name: Validate and publish versioned release
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.publish.outputs.version }}
       release_url: ${{ steps.publish.outputs.url }}
     steps:
       - name: Batch rapid updates
-        run: sleep 35
+        run: sleep 20
+
       - name: Checkout repository and tags
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+            echo "Syntax OK: $file"
+          done < <(find src tools -type f -name '*.js' -print0)
+
       - name: Calculate next patch version
         id: version
         shell: bash
@@ -41,7 +57,8 @@ jobs:
             next="v${major}.${minor}.$((patch + 1))"
           fi
           echo "version=$next" >> "$GITHUB_OUTPUT"
-          echo "Creating release $next"
+          echo "Next release: $next"
+
       - name: Publish GitHub Release
         id: publish
         env:
@@ -49,42 +66,41 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           COMMIT_MESSAGES: ${{ toJSON(github.event.commits.*.message) }}
           FALLBACK_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        shell: bash
         run: |
+          set -euo pipefail
           version="$VERSION"
           for attempt in {1..10}; do
             changes=$(python - <<'PY'
           import json, os
-          messages = json.loads(os.environ.get('COMMIT_MESSAGES', '[]') or '[]')
+          messages = json.loads(os.environ.get("COMMIT_MESSAGES", "[]") or "[]")
           messages = [str(m).strip().splitlines()[0] for m in messages if str(m).strip()]
           if not messages:
-            messages = [os.environ.get('FALLBACK_COMMIT_MESSAGE', 'Repository update').strip() or 'Repository update']
-          print('\n'.join('- ' + m for m in messages[-30:]))
+              messages = [os.environ.get("FALLBACK_COMMIT_MESSAGE", "Repository update").strip() or "Repository update"]
+          print("\n".join("- " + m for m in messages[-30:]))
           PY
           )
-          notes="## Tribulation Radio $version
+            notes="## Tribulation Radio $version
 
-          **What's changed in this push**
+          **What's included**
           $changes
 
           **Commit:** ${GITHUB_SHA}
           **Branch:** ${GITHUB_REF_NAME}
 
-          Automated release published from the main branch."
-
+          This release was created automatically after the main-branch validation passed.
+          A GitHub release does not by itself confirm that the hosting provider finished deploying."
             set +e
             result=$(gh release create "$version" --title "Tribulation Radio $version" --notes "$notes" 2>&1)
             rc=$?
             set -e
-
             if [ "$rc" -eq 0 ]; then
               echo "version=$version" >> "$GITHUB_OUTPUT"
               echo "url=$(gh release view "$version" --json url --jq .url)" >> "$GITHUB_OUTPUT"
               echo "$result"
               exit 0
             fi
-
             if echo "$result" | grep -q "tag_name already exists"; then
-              echo "Release tag $version was created concurrently; calculating a fresh version."
               git fetch --tags --force
               latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | head -n 1)
               if [ -z "$latest" ]; then
@@ -96,22 +112,22 @@ jobs:
               fi
               continue
             fi
-
             echo "$result"
             exit "$rc"
           done
-
-          echo "Could not publish a unique Tribulation Radio release after 10 attempts."
+          echo "Could not publish a unique release after 10 attempts."
           exit 1
 
   announce:
-    name: Post update to Discord
+    name: Announce release in Discord
     runs-on: ubuntu-latest
     needs: release
     steps:
-      - name: Publish polished commit announcement to Discord
+      - name: Post release notes to configured Discord channels
         env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ANNOUNCEMENTS_WEBHOOK: ${{ secrets.DISCORD_ANNOUNCEMENTS_WEBHOOK_URL }}
+          UPDATES_WEBHOOK: ${{ secrets.DISCORD_UPDATES_WEBHOOK_URL }}
+          LEGACY_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
           DISCORD_ROLE_ID: ${{ secrets.DISCORD_ROLE_ID }}
           COMMIT_MESSAGES: ${{ toJSON(github.event.commits.*.message) }}
           FALLBACK_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
@@ -123,65 +139,120 @@ jobs:
           RELEASE_VERSION: ${{ needs.release.outputs.version }}
           RELEASE_URL: ${{ needs.release.outputs.release_url }}
           COMPARE_URL: ${{ github.event.compare }}
+        shell: bash
         run: |
-          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
-            echo "DISCORD_WEBHOOK_URL secret is not configured."
-            exit 1
-          fi
           python - <<'PY'
           import json, os, urllib.request, urllib.error
 
           role_id = os.environ.get("DISCORD_ROLE_ID", "").strip()
-          content = f"<@&{role_id}> 📣 **Tribulation Radio update released!**" if role_id else "📣 **Tribulation Radio update released!**"
-
           messages = json.loads(os.environ.get("COMMIT_MESSAGES", "[]") or "[]")
           messages = [str(item).strip().splitlines()[0] for item in messages if str(item).strip()]
           if not messages:
-            messages = [os.environ.get("FALLBACK_COMMIT_MESSAGE", "Repository update").strip() or "Repository update"]
-          summary = "\n".join("• " + item for item in messages[-30:])
-          fields = [
-            {"name": "🚀 Release Version", "value": f"[{os.environ['RELEASE_VERSION']}]({os.environ['RELEASE_URL']})", "inline": True},
-            {"name": "📦 Repository", "value": f"`{os.environ['REPOSITORY']}`", "inline": True},
-            {"name": "🌿 Branch", "value": f"`{os.environ['BRANCH']}`", "inline": True},
-            {"name": "🔖 Commit", "value": f"[`{os.environ['SHORT_SHA'][:7]}`]({os.environ['COMMIT_URL']})", "inline": True},
-            {"name": "👨‍💻 Author", "value": os.environ.get("AUTHOR", "Unknown")[:1000], "inline": True},
-          ]
+              messages = [os.environ.get("FALLBACK_COMMIT_MESSAGE", "Repository update").strip() or "Repository update"]
+          summary = "\n".join("• " + item for item in messages[-20:])[:3000]
+          version = os.environ["RELEASE_VERSION"]
+          release_url = os.environ["RELEASE_URL"]
+          mention = f"<@&{role_id}> " if role_id else ""
+          payload = {
+              "username": "📻 Tribulation Radio • Releases",
+              "content": mention + "📣 **A new Tribulation Radio update is ready!**",
+              "allowed_mentions": {"parse": [], "roles": [role_id] if role_id else []},
+              "embeds": [{
+                  "title": f"📻 Tribulation Radio — {version}",
+                  "url": release_url,
+                  "description": "**What's included**\n" + (summary or "Maintenance and project updates.") + "\n\n**Release published:** GitHub validation passed and the release notes are available. Hosting deployment status is reported separately by the hosting provider.",
+                  "color": 0xD4AF37,
+                  "fields": [
+                      {"name": "Version", "value": f"[{version}]({release_url})", "inline": True},
+                      {"name": "Repository", "value": f"`{os.environ['REPOSITORY']}`", "inline": True},
+                      {"name": "Branch", "value": f"`{os.environ['BRANCH']}`", "inline": True},
+                      {"name": "Commit", "value": f"[{os.environ['SHORT_SHA'][:7]}]({os.environ['COMMIT_URL']})", "inline": True},
+                      {"name": "Author", "value": os.environ.get("AUTHOR", "Unknown")[:1000], "inline": True}
+                  ],
+                  "footer": {"text": "Tribulation Radio • Automated release notes"}
+              }]
+          }
           compare_url = os.environ.get("COMPARE_URL", "").strip()
           if compare_url:
-            fields.append({"name": "🧾 Changes", "value": f"[View commit comparison]({compare_url})", "inline": False})
+              payload["embeds"][0]["fields"].append({"name": "Changes", "value": f"[View commit comparison]({compare_url})", "inline": False})
 
+          urls = [
+              ("announcements", os.environ.get("ANNOUNCEMENTS_WEBHOOK", "").strip()),
+              ("updates", os.environ.get("UPDATES_WEBHOOK", "").strip())
+          ]
+          if not any(url for _, url in urls):
+              legacy = os.environ.get("LEGACY_WEBHOOK", "").strip()
+              if legacy:
+                  urls = [("legacy Discord channel", legacy)]
+          unique = []
+          seen = set()
+          for label, url in urls:
+              if url and url not in seen:
+                  seen.add(url)
+                  unique.append((label, url))
+          if not unique:
+              raise SystemExit("No Discord webhook configured. Add the announcement and updates webhook secrets.")
+
+          for label, url in unique:
+              req = urllib.request.Request(
+                  url,
+                  data=json.dumps(payload).encode(),
+                  headers={"Content-Type": "application/json", "User-Agent": "TribulationRadioGitHubUpdates/4.0"},
+                  method="POST"
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as response:
+                      print(f"Discord {label} notification: HTTP {response.status}")
+              except urllib.error.HTTPError as error:
+                  print(f"Discord {label} webhook rejected request: HTTP {error.code}")
+                  print(error.read().decode("utf-8", errors="replace")[:1000])
+                  raise
+          PY
+
+  report_failure:
+    name: Report failed release pipeline to Discord
+    runs-on: ubuntu-latest
+    needs: [release, announce]
+    if: always() && (needs.release.result == 'failure' || needs.announce.result == 'failure')
+    steps:
+      - name: Notify Discord about failed automation
+        env:
+          ANNOUNCEMENTS_WEBHOOK: ${{ secrets.DISCORD_ANNOUNCEMENTS_WEBHOOK_URL }}
+          UPDATES_WEBHOOK: ${{ secrets.DISCORD_UPDATES_WEBHOOK_URL }}
+          LEGACY_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RELEASE_RESULT: ${{ needs.release.result }}
+          ANNOUNCE_RESULT: ${{ needs.announce.result }}
+          SHORT_SHA: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          urls = [os.environ.get("UPDATES_WEBHOOK", "").strip(), os.environ.get("ANNOUNCEMENTS_WEBHOOK", "").strip()]
+          if not any(urls):
+              urls = [os.environ.get("LEGACY_WEBHOOK", "").strip()]
+          urls = list(dict.fromkeys(url for url in urls if url))
+          if not urls:
+              print("No Discord webhook configured; failure details remain available in GitHub Actions.")
+              raise SystemExit(0)
           payload = {
-            "username": "📻 Tribulation Radio • Releases",
-            "content": content,
-            "allowed_mentions": {"parse": [], "roles": [role_id] if role_id else []},
-            "embeds": [{
-              "title": f"🎉 Tribulation Radio — {os.environ['RELEASE_VERSION']}",
-              "description": f"**Updates included in this push**\n{summary[:3500]}\n\nA new version is published. Check the combined release notes.",
-              "url": os.environ["RELEASE_URL"],
-              "color": 0xD4AF37,
-              "fields": fields,
-              "footer": {"text": "Tribulation Radio • Automatic version releases"},
-            }]
+              "username": "📻 Tribulation Radio • System Reports",
+              "content": "⚠️ **Tribulation Radio release automation needs attention.**",
+              "allowed_mentions": {"parse": []},
+              "embeds": [{
+                  "title": "Release / announcement workflow failed",
+                  "description": "The automated validation, GitHub release, or Discord announcement step did not complete. This does not prove the radio bot itself is offline.",
+                  "color": 0xE74C3C,
+                  "fields": [
+                      {"name": "Release job", "value": os.environ["RELEASE_RESULT"], "inline": True},
+                      {"name": "Discord announcement job", "value": os.environ["ANNOUNCE_RESULT"], "inline": True},
+                      {"name": "Commit", "value": os.environ["SHORT_SHA"][:7], "inline": True},
+                      {"name": "Workflow log", "value": f"[Open run]({os.environ['RUN_URL']})", "inline": False}
+                  ],
+                  "footer": {"text": "Tribulation Radio • Automated diagnostics"}
+              }]
           }
-
-          req = urllib.request.Request(
-            os.environ["DISCORD_WEBHOOK_URL"],
-            data=json.dumps(payload).encode(),
-            headers={
-              "Content-Type": "application/json",
-              "User-Agent": "TribulationRadioGitHubUpdates/3.0 (https://github.com/dospatch/the-tribulation-radio)"
-            },
-            method="POST"
-          )
-          try:
-            with urllib.request.urlopen(req) as response:
-              print("Discord webhook status:", response.status)
-              print("Role mention configured:", bool(role_id))
-              print("Release version:", os.environ["RELEASE_VERSION"])
-          except urllib.error.HTTPError as error:
-            detail = error.read().decode("utf-8", errors="replace")
-            print("Discord webhook rejected request.")
-            print("HTTP status:", error.code)
-            print("Discord response:", detail[:2000])
-            raise
+          for url in urls:
+              request = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type":"application/json"}, method="POST")
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  print("Discord failure report:", response.status)
           PY
