@@ -93,7 +93,7 @@ radio.onTrackChange = async title => {
   await upsertNowPlaying(config.statusChannelId, "nowPlayingMessageId", {
     embeds: [{
       title: "🎶 TRIBULATION RADIO • NOW PLAYING",
-      description: "**" + cleanTitle.replace(/\\*/g, "\\\\*") + "**",
+      description: "**" + cleanTitle.replace(/\*/g, "\\*") + "**",
       fields: [
         { name: "📻 STATION", value: "Tribulation Radio • LIVE", inline: true },
         { name: "🎵 SOURCE", value: "Live stream metadata", inline: true }
@@ -109,7 +109,7 @@ station.onTrackStart = async track => {
     const request = requestQueue.findApprovedBySong(track.title);
     if (request) requestQueue.markPlayed(request.id);
   }
-  const title = String(track.title || "Unknown track").slice(0, 240).replace(/\\*/g, "\\\\*");
+  const title = String(track.title || "Unknown track").slice(0, 240).replace(/\*/g, "\\*");
   const timestamp = new Date().toISOString();
   const statusPayload = {
     embeds: [{
@@ -142,7 +142,7 @@ station.onTrackStart = async track => {
 };
 
 urlMusicQueue.onTrackStart = async item => {
-  const title = String(item?.title || item?.url || "Unknown track").slice(0, 240).replace(/\\*/g, "\\\\*");
+  const title = String(item?.title || item?.url || "Unknown track").slice(0, 240).replace(/\*/g, "\\*");
   const timestamp = new Date().toISOString();
   const statusPayload = {
     embeds: [{
