@@ -6,7 +6,11 @@ Tribulation Radio is a 24/7 Discord radio station built for Discord voice playba
 
 ## Current Features
 
-- 24/7 Discord voice playback\n- Automatic playback of links posted in the configured radio chat\n- FIFO queue: links submitted during playback are queued\n- URL queue controls: `/radio queue`, `/radio skip`, `/radio clear`, `/radio pause`, `/radio resume`\n- yt-dlp-based audio extraction for supported public URLs
+- 24/7 Discord voice playback
+- Automatic playback of links posted in the configured radio chat
+- FIFO queue: links submitted during playback are queued
+- URL queue controls: `/radio queue`, `/radio skip`, `/radio clear`, `/radio pause`, `/radio resume`
+- yt-dlp-based audio extraction for supported public URLs
 - Server-deafened radio bot that can still transmit/play audio
 - FFmpeg stream handling with automatic reconnects
 - Built-in station music library
@@ -29,8 +33,15 @@ Tribulation Radio is a 24/7 Discord radio station built for Discord voice playba
 - `/radio volume`
 - `/radio stream`
 - `/radio announce`
+- `/radio maintenance`
 - `/radio panel`
-- `/radio requests`\n- `/radio queue`\n- `/radio skip`\n- `/radio clear`\n- `/radio pause`\n- `/radio resume`
+- `/radio requests`
+- `/radio history`
+- `/radio queue`
+- `/radio skip`
+- `/radio clear`
+- `/radio pause`
+- `/radio resume`
 - `/radio approve`
 - `/radio reject`
 - `/request`
@@ -115,13 +126,45 @@ The bot's automated startup report confirms that the Discord bot has connected; 
 
 ## Local Development
 
-Requires Node.js 20 or newer.
+Requires Node.js 22.12 or newer.
 
 ```bash
 npm install
 npm run deploy
+npm run check
+npm test
 npm start
 ```
 
 The real Discord token must be entered only through environment variables and must never be committed to GitHub.
-\n## URL Requests\n\nMembers can post supported HTTP/HTTPS music or media URLs in the configured `#radio-chat` channel (or the configured request channel if radio chat is unset). The bot starts the first link and adds later links to a FIFO queue. Links are processed with yt-dlp; provider restrictions, region locks, age restrictions, DRM, and unsupported websites may prevent playback. Use only links you have permission to play/rebroadcast.\n\n**Discord Developer Portal requirement:** enable the privileged **Message Content Intent** for the bot under Bot → Privileged Gateway Intents. The bot needs permission to read messages and send replies in the configured link-request channel, and connect/speak in the configured voice channel.\n\nQueue controls are staff-protected: `/radio skip`, `/radio clear`, `/radio pause`, and `/radio resume`. The queue is currently in-memory and clears when the bot restarts.\n
+
+## URL Requests
+
+Members can post supported HTTP/HTTPS music or media URLs in the configured `#radio-chat` channel (or the configured request channel if radio chat is unset). The bot starts the first link and adds later links to a FIFO queue. Links are processed with yt-dlp; provider restrictions, region locks, age restrictions, DRM, and unsupported websites may prevent playback. Use only links you have permission to play/rebroadcast.
+
+**Discord Developer Portal requirement:** enable the privileged **Message Content Intent** for the bot under Bot → Privileged Gateway Intents. The bot needs permission to read messages and send replies in the configured link-request channel, and connect/speak in the configured voice channel.
+
+Queue controls are staff-protected: `/radio skip`, `/radio clear`, `/radio pause`, and `/radio resume`. Upcoming URL requests are saved and restored after restart when the host preserves the `data/` directory.
+
+
+## Recently Played History
+
+The bot records the latest 50 tracks across the local station, live stream metadata, and listener/DJ URL playback. Use `/radio history` to view the 10 most recent entries. History is stored in `data/play-history.json`, written atomically, and excluded from Git.
+
+## Persistent Now Playing Panels
+
+The configured status channel and voice-channel text chat each keep one editable Now Playing message. Local station tracks, live stream metadata, and listener/DJ URL queue tracks update the saved message instead of posting a new message every time. If a saved message is deleted, the bot creates a replacement and remembers its new message ID.
+
+## Song Request Protection
+
+- Each listener may submit one request per 60 seconds by default.
+- Set `RADIO_REQUEST_COOLDOWN_SECONDS` to change the cooldown (0 disables it).
+- Duplicate pending requests from the same listener are blocked.
+- Staff approval and rejection remain in place.
+- Runtime request records are stored in `data/requests.json` and are ignored by Git so member request history and IDs are not committed.
+
+## Persistent Playback Queue
+
+Upcoming URL/link requests are saved in `data/playback-queue.json` and restored after a bot process restart. The currently playing track is not resumed; the bot starts with the next pending item. Saved links are rechecked by the URL safety validator before playback, and invalid or unsupported entries are discarded. The queue is capped at 250 restored items.
+
+**Hosting requirement:** this feature needs the `data/` directory to survive normal restarts and deployments. Bot-Hosting's documentation says files written by the app on the server, including JSON stores, remain in place on every normal deploy, and deployment files are included in its backups. Avoid reinstalling the deployment or switching its service type without backing up first, because a reinstall can delete its files. Other hosts must provide persistent filesystem storage. See [Bot-Hosting deployment files](https://bot-hosting.net/docs/developer/cli) and [backup documentation](https://bot-hosting.net/docs/infrastructure/backups-and-data-safety).
