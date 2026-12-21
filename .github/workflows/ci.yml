@@ -3,7 +3,7 @@ name: Tribulation Radio CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "feature/**"]
 
 jobs:
   syntax:
