@@ -136,6 +136,39 @@ station.onTrackStart = async track => {
   ]);
 };
 
+urlMusicQueue.onTrackStart = async item => {
+  const title = String(item?.title || item?.url || "Unknown track").slice(0, 240).replace(/\\*/g, "\\\\*");
+  const timestamp = new Date().toISOString();
+  const statusPayload = {
+    embeds: [{
+      title: "🎵 NOW PLAYING",
+      description: "**" + title + "**",
+      fields: [
+        { name: "📻 TYPE", value: "Listener / DJ link", inline: true },
+        { name: "🟢 STATUS", value: "LIVE • 24/7", inline: true }
+      ],
+      footer: { text: "📻 Tribulation Radio • This panel updates automatically." },
+      timestamp
+    }]
+  };
+  const voicePayload = {
+    embeds: [{
+      title: "🎶 NOW PLAYING • TRIBULATION RADIO",
+      description: "**" + title + "**",
+      fields: [
+        { name: "📻 STATION", value: "Tribulation Radio", inline: true },
+        { name: "🟢 ON AIR", value: "Live broadcast", inline: true }
+      ],
+      footer: { text: "This post updates automatically whenever the song changes." },
+      timestamp
+    }]
+  };
+  await Promise.all([
+    upsertNowPlaying(config.statusChannelId, "nowPlayingMessageId", statusPayload, "status channel"),
+    upsertNowPlaying(config.voiceChannelId, "voiceNowPlayingMessageId", voicePayload, "voice-channel chat")
+  ]);
+};
+
 const automation = new StationAutomation({
   station,
   requestQueue,
