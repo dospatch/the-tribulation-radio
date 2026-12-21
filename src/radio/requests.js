@@ -22,6 +22,26 @@ class RequestQueue {
     fs.writeFileSync(this.file, JSON.stringify(this.requests, null, 2));
   }
 
+  checkEligibility(userId, song, cooldownMs = 60000) {
+    const now = Date.now();
+    const normalizedSong = String(song || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const duplicate = this.requests.find(request =>
+      request.userId === userId &&
+      request.status === "pending" &&
+      String(request.song || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() === normalizedSong
+    );
+    if (duplicate) return { allowed: false, reason: "duplicate", requestId: duplicate.id };
+
+    const latest = this.requests
+      .filter(request => request.userId === userId && request.status !== "rejected")
+      .map(request => Date.parse(request.createdAt))
+      .filter(Number.isFinite)
+      .reduce((max, timestamp) => Math.max(max, timestamp), 0);
+    const remainingMs = Math.max(0, latest + cooldownMs - now);
+    if (remainingMs > 0) return { allowed: false, reason: "cooldown", remainingSeconds: Math.ceil(remainingMs / 1000) };
+    return { allowed: true };
+  }
+
   add({ userId, username, song }) {
     const request = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
