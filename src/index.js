@@ -15,6 +15,7 @@ const RadioPlayer = require("./radio/player");
 const UrlMusicQueue = require("./radio/url-music-queue");
 const StationEngine = require("./radio/station");
 const RequestQueue = require("./radio/requests");
+const PlayHistory = require("./radio/play-history");
 const StationAutomation = require("./radio/automation");
 const DeploymentAnnouncements = require("./radio/deployment-announcements");
 const path = require("node:path");
@@ -39,6 +40,7 @@ const client = new Client({
 const radio = new RadioPlayer(client, config);
 const urlMusicQueue = new UrlMusicQueue(client, config);
 const requestQueue = new RequestQueue(path.join(__dirname, "..", "data", "requests.json"));
+const playHistory = new PlayHistory(path.join(__dirname, "..", "data", "play-history.json"));
 
 const station = new StationEngine({
   musicDir: path.join(__dirname, "..", "music"),
@@ -90,6 +92,7 @@ radio.onTrackChange = async title => {
   const cleanTitle = String(title || "").trim().slice(0, 240);
   if (!cleanTitle || cleanTitle === lastExternalTrackTitle) return;
   lastExternalTrackTitle = cleanTitle;
+  playHistory.add({ title: cleanTitle, source: "Live stream" });
   await upsertNowPlaying(config.statusChannelId, "nowPlayingMessageId", {
     embeds: [{
       title: "🎶 TRIBULATION RADIO • NOW PLAYING",
@@ -105,6 +108,7 @@ radio.onTrackChange = async title => {
 };
 
 station.onTrackStart = async track => {
+  playHistory.add({ title: track.title, source: track.type || "Station" });
   if (track.type === "request") {
     const request = requestQueue.findApprovedBySong(track.title);
     if (request) requestQueue.markPlayed(request.id);
@@ -142,6 +146,7 @@ station.onTrackStart = async track => {
 };
 
 urlMusicQueue.onTrackStart = async item => {
+  playHistory.add({ title: item?.title || item?.url, source: "Listener / DJ link", requesterId: item?.requester });
   const title = String(item?.title || item?.url || "Unknown track").slice(0, 240).replace(/\*/g, "\\*");
   const timestamp = new Date().toISOString();
   const statusPayload = {
@@ -794,7 +799,8 @@ client.on("interactionCreate", async interaction => {
           station,
           webPort,
           requestQueue,
-          urlMusicQueue
+          urlMusicQueue,
+          playHistory
         );
       } else if (interaction.commandName === "request") {
         await require("./commands/request").execute(
