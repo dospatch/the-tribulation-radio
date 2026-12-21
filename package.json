@@ -7,7 +7,8 @@
     "start": "node src/index.js",
     "deploy": "node src/deploy-commands.js",
     "generate-test-track": "node tools/generate-test-track.js",
-    "check": "node --check src/index.js && node --check src/radio/url-music-queue.js && node --check src/radio/requests.js && node --check src/commands/request.js"
+    "check": "node --check src/index.js && node --check src/radio/url-music-queue.js && node --check src/radio/requests.js && node --check src/commands/request.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=22.12.0"
