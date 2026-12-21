@@ -92,7 +92,8 @@ radio.onTrackChange = async title => {
   const cleanTitle = String(title || "").trim().slice(0, 240);
   if (!cleanTitle || cleanTitle === lastExternalTrackTitle) return;
   lastExternalTrackTitle = cleanTitle;
-  playHistory.add({ title: cleanTitle, source: "Live stream" });
+  try { playHistory.add({ title: cleanTitle, source: "Live stream" }); }
+  catch (error) { console.error("[Play history] Could not save live-stream track:", error.message); }
   await upsertNowPlaying(config.statusChannelId, "nowPlayingMessageId", {
     embeds: [{
       title: "🎶 TRIBULATION RADIO • NOW PLAYING",
@@ -108,7 +109,8 @@ radio.onTrackChange = async title => {
 };
 
 station.onTrackStart = async track => {
-  playHistory.add({ title: track.title, source: track.type || "Station" });
+  try { playHistory.add({ title: track.title, source: track.type || "Station" }); }
+  catch (error) { console.error("[Play history] Could not save station track:", error.message); }
   if (track.type === "request") {
     const request = requestQueue.findApprovedBySong(track.title);
     if (request) requestQueue.markPlayed(request.id);
@@ -146,7 +148,8 @@ station.onTrackStart = async track => {
 };
 
 urlMusicQueue.onTrackStart = async item => {
-  playHistory.add({ title: item?.title || item?.url, source: "Listener / DJ link", requesterId: item?.requester });
+  try { playHistory.add({ title: item?.title || item?.url, source: "Listener / DJ link", requesterId: item?.requester }); }
+  catch (error) { console.error("[Play history] Could not save listener/DJ track:", error.message); }
   const title = String(item?.title || item?.url || "Unknown track").slice(0, 240).replace(/\*/g, "\\*");
   const timestamp = new Date().toISOString();
   const statusPayload = {
