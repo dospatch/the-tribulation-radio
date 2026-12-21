@@ -19,7 +19,12 @@ class RequestQueue {
 
   save() {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    fs.writeFileSync(this.file, JSON.stringify(this.requests, null, 2));
+    // Keep the request history bounded and replace the file atomically so an
+    // interrupted write cannot leave the request queue half-written.
+    this.requests = this.requests.slice(-1000);
+    const temporaryFile = this.file + ".tmp";
+    fs.writeFileSync(temporaryFile, JSON.stringify(this.requests, null, 2));
+    fs.renameSync(temporaryFile, this.file);
   }
 
   checkEligibility(userId, song, cooldownMs = 60000) {
