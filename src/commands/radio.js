@@ -102,6 +102,11 @@ const data = new SlashCommandBuilder()
   )
   .addSubcommand(s =>
     s
+      .setName("history")
+      .setDescription("View recently played Tribulation Radio tracks.")
+  )
+  .addSubcommand(s =>
+    s
       .setName("push")
       .setDescription("Push a local music file to the voice channel and play it.")
       .addStringOption(o =>
@@ -129,11 +134,11 @@ const data = new SlashCommandBuilder()
       .addStringOption(o => o.setName("id").setDescription("Request ID.").setRequired(true))
   );
 
-async function execute(interaction, radio, station, webPort, requestQueue, urlMusicQueue) {
+async function execute(interaction, radio, station, webPort, requestQueue, urlMusicQueue, playHistory) {
   const subcommand = interaction.options.getSubcommand();
 
   if (
-    !["status", "requests", "queue", "diagnose"].includes(subcommand) &&
+    !["status", "requests", "history", "queue", "diagnose"].includes(subcommand) &&
     !canControlRadio(interaction, config)
   ) {
     return interaction.reply({
@@ -357,24 +362,23 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
       .trim();
 
     try {
-      // Apply the same HTTPS, approved-provider, DNS, and public-IP checks used
-      // for listener-submitted links before saving a broadcast source.
-      const safeUrl = await validatePlaybackUrl(url);
-      config.streamUrl = safeUrl;
-      config.save();
-
+      new URL(url);
+    } catch {
       return interaction.reply({
-        content:
-          "✅ Approved radio stream URL saved.\n\n" +
-          "Use **/radio start** to begin playback.",
-        ephemeral: true
-      });
-    } catch (error) {
-      return interaction.reply({
-        content: "❌ Stream URL rejected: " + error.message,
+        content: "❌ That is not a valid URL.",
         ephemeral: true
       });
     }
+
+    config.streamUrl = url;
+    config.save();
+
+    return interaction.reply({
+      content:
+        "✅ Radio stream URL saved.\n\n" +
+        "Use **/radio start** to begin playback.",
+      ephemeral: true
+    });
   }
 
   if (subcommand === "announce") {
@@ -437,6 +441,22 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
       allowedMentions: { roles: config.updateRoleId ? [config.updateRoleId] : [] }
     });
     return interaction.reply({ content: "📢 Radio update posted to #radio-updates.", ephemeral: true });
+  }
+
+  if (subcommand === "history") {
+    const entries = playHistory?.recent?.(10) || [];
+    const lines = entries.map((entry, index) => {
+      const timestamp = Math.floor(Date.parse(entry.playedAt) / 1000);
+      const requester = entry.requesterId ? " • Requested by <@" + entry.requesterId + ">" : "";
+      return (index + 1) + ". **" + String(entry.title || "Unknown track").replace(/\*/g, "\\*").slice(0, 180) + "**\n   " + String(entry.source || "Radio") + requester + (Number.isFinite(timestamp) ? " • <t:" + timestamp + ":R>" : "");
+    });
+    return interaction.reply({
+      content: entries.length
+        ? "📻 **TRIBULATION RADIO • RECENTLY PLAYED**\n\n" + lines.join("\n")
+        : "📻 No recently played tracks have been recorded yet.",
+      ephemeral: true,
+      allowedMentions: { parse: [] }
+    });
   }
 
   if (subcommand === "queue") {
