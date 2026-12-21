@@ -5,6 +5,12 @@ const path = require("node:path");
 const dataDirectory = path.join(__dirname, "..", "data");
 const dataFile = path.join(dataDirectory, "config.json");
 
+const envEnabled = (name, fallback = true) => {
+  const value = process.env[name];
+  if (value === undefined || value === "") return fallback;
+  return ["1", "true", "yes", "on"].includes(String(value).trim().toLowerCase());
+};
+
 if (!fs.existsSync(dataDirectory)) fs.mkdirSync(dataDirectory, { recursive: true });
 
 let saved = {};
@@ -22,6 +28,14 @@ const config = {
   announcementChannelId: saved.announcementChannelId || process.env.RADIO_ANNOUNCEMENT_CHANNEL_ID || "1555821146925178971",
   updatesChannelId: saved.updatesChannelId || process.env.RADIO_UPDATES_CHANNEL_ID || "1578642625852874752",
   updateRoleId: saved.updateRoleId || process.env.RADIO_UPDATE_ROLE_ID || "998604126004977775",
+  projectName: (process.env.PROJECT_NAME || "Tribulation Radio").trim(),
+  deploymentAnnouncementsEnabled: envEnabled("DEPLOYMENT_ANNOUNCEMENTS_ENABLED"),
+  releaseAnnouncementsEnabled: envEnabled("RELEASE_ANNOUNCEMENTS_ENABLED"),
+  maintenanceAnnouncementsEnabled: envEnabled("MAINTENANCE_ANNOUNCEMENTS_ENABLED"),
+  deploymentFailureAlertsEnabled: envEnabled("DEPLOYMENT_FAILURE_ALERTS_ENABLED"),
+  releaseVersion: (process.env.RELEASE_VERSION || "").trim(),
+  releaseNotes: (process.env.RELEASE_NOTES || "").trim(),
+  lastAnnouncedReleaseVersion: saved.lastAnnouncedReleaseVersion || "",
   requestChannelId: saved.requestChannelId || process.env.RADIO_REQUEST_CHANNEL_ID || "",
   chatChannelId: saved.chatChannelId || process.env.RADIO_CHAT_CHANNEL_ID || "",
   playlistUrls: Array.isArray(saved.playlistUrls) ? saved.playlistUrls : [],
@@ -45,6 +59,7 @@ config.save = function () {
     announcementChannelId: config.announcementChannelId,
     updatesChannelId: config.updatesChannelId,
     updateRoleId: config.updateRoleId,
+    lastAnnouncedReleaseVersion: config.lastAnnouncedReleaseVersion,
     requestChannelId: config.requestChannelId,
     chatChannelId: config.chatChannelId,
     playlistUrls: config.playlistUrls,
