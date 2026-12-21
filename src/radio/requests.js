@@ -38,7 +38,7 @@ class RequestQueue {
     if (duplicate) return { allowed: false, reason: "duplicate", requestId: duplicate.id };
 
     const latest = this.requests
-      .filter(request => request.userId === userId && request.status !== "rejected")
+      .filter(request => request.userId === userId)
       .map(request => Date.parse(request.createdAt))
       .filter(Number.isFinite)
       .reduce((max, timestamp) => Math.max(max, timestamp), 0);
