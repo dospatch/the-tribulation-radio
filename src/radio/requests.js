@@ -10,8 +10,10 @@ class RequestQueue {
 
   load() {
     try {
-      this.requests = JSON.parse(fs.readFileSync(this.file, "utf8"));
-      if (!Array.isArray(this.requests)) this.requests = [];
+      const saved = JSON.parse(fs.readFileSync(this.file, "utf8"));
+      this.requests = Array.isArray(saved)
+        ? saved.filter(request => request && typeof request.id === "string" && typeof request.userId === "string" && typeof request.song === "string")
+        : [];
     } catch {
       this.requests = [];
     }
