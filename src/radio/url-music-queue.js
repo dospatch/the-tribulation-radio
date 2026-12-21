@@ -1,4 +1,6 @@
 const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
 const ffmpegPath = require("ffmpeg-static");
 const { joinVoiceChannel, createAudioPlayer, createAudioResource, AudioPlayerStatus, NoSubscriberBehavior, StreamType, VoiceConnectionStatus, entersState } = require("@discordjs/voice");
 const ytdlp = require("youtube-dl-exec");
@@ -7,7 +9,8 @@ class UrlMusicQueue {
   constructor(client, config) {
     this.client = client;
     this.config = config;
-    this.items = [];
+    this.queueFile = path.join(__dirname, "..", "..", "data", "playback-queue.json");
+    this.items = this.loadPersistedQueue();
     this.current = null;
     this.connection = null;
     this.player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Play } });
@@ -16,6 +19,7 @@ class UrlMusicQueue {
 
     this.stopped = false;
     this.onEmpty = null;
+    this.onTrackStart = null;
     this.player.on(AudioPlayerStatus.Idle, () => {
       console.warn("[Radio player] Idle; advancing queue. Current item:", this.current?.url || "none");
       this.cleanupProcess();
@@ -28,8 +32,63 @@ class UrlMusicQueue {
     this.player.on("error", error => {
       console.error("URL music playback error:", error.message, error.resource?.playStream?.readableLength);
       this.cleanupProcess();
-      this.playNext();
+      if (this.items.length) {
+        Promise.resolve().then(() => this.playNext()).catch(nextError =>
+          console.error("[Radio queue] Could not advance after playback error:", nextError.message)
+        );
+      } else if (!this.stopped && typeof this.onEmpty === "function") {
+        Promise.resolve().then(() => this.onEmpty()).catch(recoveryError =>
+          console.error("[Radio queue] Could not restore the station after playback error:", recoveryError.message)
+        );
+      }
     });
+  }
+
+  loadPersistedQueue() {
+    try {
+      if (!fs.existsSync(this.queueFile)) return [];
+      const saved = JSON.parse(fs.readFileSync(this.queueFile, "utf8"));
+      if (!Array.isArray(saved.items)) return [];
+      const restored = saved.items
+        .filter(item => item && typeof item.url === "string" && typeof item.requester === "string")
+        .slice(0, 250)
+        .map(item => ({ url: item.url, requester: item.requester, title: String(item.title || item.url).slice(0, 300) }));
+      if (restored.length) console.log("[Radio queue] Restored", restored.length, "pending item(s) from disk.");
+      return restored;
+    } catch (error) {
+      console.warn("[Radio queue] Could not read saved queue; leaving the file untouched:", error.message);
+      return [];
+    }
+  }
+
+  persistQueue() {
+    try {
+      fs.mkdirSync(path.dirname(this.queueFile), { recursive: true });
+      const temporaryFile = this.queueFile + ".tmp";
+      fs.writeFileSync(temporaryFile, JSON.stringify({ version: 1, savedAt: new Date().toISOString(), items: this.items }, null, 2));
+      fs.renameSync(temporaryFile, this.queueFile);
+    } catch (error) {
+      console.error("[Radio queue] Could not persist pending queue:", error.message);
+    }
+  }
+
+  async resumePersistedQueue() {
+    if (!this.items.length || this.current || this.busy || this.stopped) return 0;
+    const { validatePlaybackUrl } = require("./url-safety");
+    const restored = this.items.slice(0, 250);
+    const validItems = [];
+    for (const item of restored) {
+      try {
+        validItems.push({ ...item, url: await validatePlaybackUrl(item.url) });
+      } catch (error) {
+        console.warn("[Radio queue] Discarding saved item that failed URL safety validation:", error.message);
+      }
+    }
+    this.items = validItems;
+    this.persistQueue();
+    const resumedCount = this.items.length;
+    if (resumedCount) await this.playNext();
+    return resumedCount;
   }
 
   async resolvePlaylist(url) {
@@ -165,6 +224,7 @@ class UrlMusicQueue {
     const result = await this.resolveSongSearch(song);
     const queued = await this.enqueue(result.url, requester);
     queued.item.title = result.title || queued.item.title;
+    this.persistQueue();
     return { ...queued, item: queued.item, searchedTitle: result.title };
   }
 
@@ -195,6 +255,7 @@ class UrlMusicQueue {
     const priorQueuedCount = this.items.length;
     const added = tracks.map(track => ({ url: track.url, requester, title: track.title }));
     this.items.push(...added);
+    this.persistQueue();
     if (!this.current && !this.busy) this.playNext().catch(error => console.error("URL queue start error:", error.message));
 
     const addedNames = added.slice(0, 5).map((item, index) =>
@@ -289,6 +350,7 @@ class UrlMusicQueue {
     }
     this.busy = true;
     this.current = this.items.shift();
+    this.persistQueue();
     try {
       await this.ensureConnection();
       // Radio Mast preroll sample endpoints may return only the short preroll clip. Use the continuous live sample stream instead.
@@ -325,7 +387,11 @@ class UrlMusicQueue {
       });
       this.player.play(resource);
       console.log("Tribulation Radio URL playback:", playbackUrl);
-      this.announce("🎶 **Now playing**\n" + playbackUrl + "\nRequested by <@" + this.current.requester + ">").catch(() => {});
+      if (typeof this.onTrackStart === "function") {
+        Promise.resolve(this.onTrackStart(this.current)).catch(error =>
+          console.error("[Radio queue] Now Playing update failed:", error.message)
+        );
+      }
       if (child) {
         let outputBytes = 0;
         child.stdout?.on("data", chunk => { outputBytes += chunk.length; });
@@ -392,11 +458,13 @@ class UrlMusicQueue {
 
   clear() {
     this.items = [];
+    this.persistQueue();
   }
 
   stop() {
     this.stopped = true;
     this.items = [];
+    this.persistQueue();
     this.player.stop(true);
     this.cleanupProcess();
     if (this.connection) {
