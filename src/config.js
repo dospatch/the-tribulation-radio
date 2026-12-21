@@ -36,6 +36,9 @@ const config = {
   releaseVersion: (process.env.RELEASE_VERSION || "").trim(),
   releaseNotes: (process.env.RELEASE_NOTES || "").trim(),
   lastAnnouncedReleaseVersion: saved.lastAnnouncedReleaseVersion || "",
+  requestCooldownSeconds: Number.isFinite(Number(process.env.RADIO_REQUEST_COOLDOWN_SECONDS))
+    ? Math.min(3600, Math.max(0, Number(process.env.RADIO_REQUEST_COOLDOWN_SECONDS)))
+    : 60,
   requestChannelId: saved.requestChannelId || process.env.RADIO_REQUEST_CHANNEL_ID || "",
   chatChannelId: saved.chatChannelId || process.env.RADIO_CHAT_CHANNEL_ID || "",
   playlistUrls: Array.isArray(saved.playlistUrls) ? saved.playlistUrls : [],
@@ -44,6 +47,7 @@ const config = {
   staffRoleId: saved.staffRoleId || process.env.RADIO_STAFF_ROLE_ID || "",
   setupMessageId: saved.setupMessageId || "",
   nowPlayingMessageId: saved.nowPlayingMessageId || "",
+  voiceNowPlayingMessageId: saved.voiceNowPlayingMessageId || "",
   name: saved.name || process.env.RADIO_NAME || "Tribulation Radio",
   panelTitle: saved.panelTitle || "📻 TRIBULATION RADIO • LIVE STATION",
   panelDescription: saved.panelDescription || "🔴 **WE ARE LIVE!**\n\n🎶 Welcome to **Tribulation Radio** — your home for music, entertainment, and nonstop broadcasting.\n\n🔊 **Join the 📻 Tribulation Radio voice channel to listen live.**\n\n🎵 Want to hear something specific? Submit a request with **/request**.\n\n💬 Hang out with the community in **#radio-chat** and stay connected with the station.\n\n📢 Stay tuned for station updates, special broadcasts, and announcements.\n\n**Thanks for tuning in!**",
@@ -68,6 +72,7 @@ config.save = function () {
     staffRoleId: config.staffRoleId,
     setupMessageId: config.setupMessageId,
     nowPlayingMessageId: config.nowPlayingMessageId,
+    voiceNowPlayingMessageId: config.voiceNowPlayingMessageId,
     name: config.name,
     panelTitle: config.panelTitle,
     panelDescription: config.panelDescription,

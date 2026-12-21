@@ -10,6 +10,15 @@ const data = new SlashCommandBuilder()
 
 async function execute(interaction, config, requestQueue) {
   const song = interaction.options.getString("song", true);
+  if (requestQueue) {
+    const eligibility = requestQueue.checkEligibility(interaction.user.id, song, Math.max(0, Number(config.requestCooldownSeconds ?? 60)) * 1000);
+    if (!eligibility.allowed) {
+      const message = eligibility.reason === "duplicate"
+        ? "You already have this song waiting for staff approval. Request ID: `" + eligibility.requestId + "`."
+        : "Please wait **" + eligibility.remainingSeconds + " seconds** before submitting another song request.";
+      return interaction.reply({ content: "🎵 " + message, ephemeral: true });
+    }
+  }
   const request = requestQueue
     ? requestQueue.add({
         userId: interaction.user.id,

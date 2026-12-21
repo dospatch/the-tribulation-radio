@@ -15,6 +15,7 @@ const RadioPlayer = require("./radio/player");
 const UrlMusicQueue = require("./radio/url-music-queue");
 const StationEngine = require("./radio/station");
 const RequestQueue = require("./radio/requests");
+const PlayHistory = require("./radio/play-history");
 const StationAutomation = require("./radio/automation");
 const DeploymentAnnouncements = require("./radio/deployment-announcements");
 const path = require("node:path");
@@ -39,6 +40,7 @@ const client = new Client({
 const radio = new RadioPlayer(client, config);
 const urlMusicQueue = new UrlMusicQueue(client, config);
 const requestQueue = new RequestQueue(path.join(__dirname, "..", "data", "requests.json"));
+const playHistory = new PlayHistory(path.join(__dirname, "..", "data", "play-history.json"));
 
 const station = new StationEngine({
   musicDir: path.join(__dirname, "..", "music"),
@@ -55,23 +57,44 @@ async function sendSongRequestLog(interaction, title, description, requestId) {
   await channel.send({ embeds: [{ title, description, fields: [{ name: "Request ID", value: "`" + requestId + "`", inline: true }, { name: "Handled by", value: "<@" + interaction.user.id + ">", inline: true }], timestamp: new Date().toISOString() }], allowedMentions: { parse: [] } }).catch(error => console.error("[Song request log] Could not post:", error.message));
 }
 
+// Maintain one editable Now Playing message in each configured channel.
+// Discord REST is used so the voice-channel text chat can be updated as well.
+async function upsertNowPlaying(channelId, configKey, payload, label) {
+  if (!channelId) return null;
+  if (config[configKey]) {
+    try {
+      return await discordRest.patch(Routes.channelMessage(channelId, config[configKey]), { body: payload });
+    } catch (error) {
+      const messageWasDeleted = error?.code === 10008 || error?.status === 404;
+      if (!messageWasDeleted) {
+        console.error("[Now Playing] Could not edit the saved message in", label + ":", error.message);
+        return null;
+      }
+      console.warn("[Now Playing] Saved message was deleted; creating a replacement in", label + ".");
+    }
+  }
+  try {
+    const message = await discordRest.post(Routes.channelMessages(channelId), { body: payload });
+    if (message?.id) {
+      config[configKey] = message.id;
+      config.save();
+    }
+    return message;
+  } catch (error) {
+    console.error("[Now Playing] Could not publish to", label + ":", error.message);
+    return null;
+  }
+}
+
 // Publish real song/playlist metadata received from the station's ICY stream.
-// Edit one persistent Now Playing post rather than flooding the channel.
 let lastExternalTrackTitle = "";
 radio.onTrackChange = async title => {
   const cleanTitle = String(title || "").trim().slice(0, 240);
   if (!cleanTitle || cleanTitle === lastExternalTrackTitle) return;
   lastExternalTrackTitle = cleanTitle;
-
-  const channel = config.statusChannelId
-    ? await client.channels.fetch(config.statusChannelId).catch(() => null)
-    : null;
-  if (!channel?.isTextBased()) {
-    console.warn("[Radio metadata] Now Playing channel is not configured or unavailable.");
-    return;
-  }
-
-  const payload = {
+  try { playHistory.add({ title: cleanTitle, source: "Live stream" }); }
+  catch (error) { console.error("[Play history] Could not save live-stream track:", error.message); }
+  await upsertNowPlaying(config.statusChannelId, "nowPlayingMessageId", {
     embeds: [{
       title: "🎶 TRIBULATION RADIO • NOW PLAYING",
       description: "**" + cleanTitle.replace(/\*/g, "\\*") + "**",
@@ -82,67 +105,81 @@ radio.onTrackChange = async title => {
       footer: { text: "This post updates automatically when the song changes." },
       timestamp: new Date().toISOString()
     }]
-  };
-
-  try {
-    let message = config.nowPlayingMessageId
-      ? await channel.messages.fetch(config.nowPlayingMessageId).catch(() => null)
-      : null;
-    if (message) {
-      await message.edit(payload);
-    } else {
-      message = await channel.send(payload);
-      config.nowPlayingMessageId = message.id;
-      config.save();
-    }
-    console.log("[Radio metadata] Now Playing message updated:", cleanTitle);
-  } catch (error) {
-    console.error("[Radio metadata] Could not update Now Playing post:", error.message);
-  }
+  }, "status channel");
 };
 
 station.onTrackStart = async track => {
+  try { playHistory.add({ title: track.title, source: track.type || "Station" }); }
+  catch (error) { console.error("[Play history] Could not save station track:", error.message); }
   if (track.type === "request") {
     const request = requestQueue.findApprovedBySong(track.title);
     if (request) requestQueue.markPlayed(request.id);
   }
-  const channel = config.statusChannelId
-    ? await client.channels.fetch(config.statusChannelId).catch(() => null)
-    : null;
-  if (channel) {
-    await channel.send({
-      embeds: [{
-        title: "🎵 NOW PLAYING",
-        description: "**" + track.title + "**",
-        fields: [
-          { name: "📻 TYPE", value: track.type, inline: true },
-          { name: "🟢 STATUS", value: "LIVE • 24/7", inline: true }
-        ],
-        footer: { text: "📻 Tribulation Radio • Broadcasting 24/7" },
-        timestamp: new Date().toISOString()
-      }]
-    }).catch(() => {});
-  }
+  const title = String(track.title || "Unknown track").slice(0, 240).replace(/\*/g, "\\*");
+  const timestamp = new Date().toISOString();
+  const statusPayload = {
+    embeds: [{
+      title: "🎵 NOW PLAYING",
+      description: "**" + title + "**",
+      fields: [
+        { name: "📻 TYPE", value: String(track.type || "Station").slice(0, 100), inline: true },
+        { name: "🟢 STATUS", value: "LIVE • 24/7", inline: true }
+      ],
+      footer: { text: "📻 Tribulation Radio • This panel updates automatically." },
+      timestamp
+    }]
+  };
+  const voicePayload = {
+    embeds: [{
+      title: "🎶 NOW PLAYING • TRIBULATION RADIO",
+      description: "**" + title + "**",
+      fields: [
+        { name: "📻 STATION", value: "Tribulation Radio", inline: true },
+        { name: "🟢 ON AIR", value: "Live broadcast", inline: true }
+      ],
+      footer: { text: "This post updates automatically whenever the song changes." },
+      timestamp
+    }]
+  };
+  await Promise.all([
+    upsertNowPlaying(config.statusChannelId, "nowPlayingMessageId", statusPayload, "status channel"),
+    upsertNowPlaying(config.voiceChannelId, "voiceNowPlayingMessageId", voicePayload, "voice-channel chat")
+  ]);
+};
 
-  // Publish each track change in the configured Discord voice-channel chat.
-  if (config.voiceChannelId) {
-    await discordRest.post(Routes.channelMessages(config.voiceChannelId), {
-      body: {
-        embeds: [{
-          title: "🎶 NOW PLAYING • TRIBULATION RADIO",
-          description: "**" + track.title + "**",
-          fields: [
-            { name: "📻 STATION", value: "Tribulation Radio", inline: true },
-            { name: "🟢 ON AIR", value: "Live broadcast", inline: true }
-          ],
-          footer: { text: "Updates appear here whenever the song changes." },
-          timestamp: new Date().toISOString()
-        }]
-      }
-    }).catch(error => {
-      console.warn("Could not post Now Playing to voice-channel chat:", error.message);
-    });
-  }
+urlMusicQueue.onTrackStart = async item => {
+  try { playHistory.add({ title: item?.title || item?.url, source: "Listener / DJ link", requesterId: item?.requester }); }
+  catch (error) { console.error("[Play history] Could not save listener/DJ track:", error.message); }
+  const title = String(item?.title || item?.url || "Unknown track").slice(0, 240).replace(/\*/g, "\\*");
+  const timestamp = new Date().toISOString();
+  const statusPayload = {
+    embeds: [{
+      title: "🎵 NOW PLAYING",
+      description: "**" + title + "**",
+      fields: [
+        { name: "📻 TYPE", value: "Listener / DJ link", inline: true },
+        { name: "🟢 STATUS", value: "LIVE • 24/7", inline: true }
+      ],
+      footer: { text: "📻 Tribulation Radio • This panel updates automatically." },
+      timestamp
+    }]
+  };
+  const voicePayload = {
+    embeds: [{
+      title: "🎶 NOW PLAYING • TRIBULATION RADIO",
+      description: "**" + title + "**",
+      fields: [
+        { name: "📻 STATION", value: "Tribulation Radio", inline: true },
+        { name: "🟢 ON AIR", value: "Live broadcast", inline: true }
+      ],
+      footer: { text: "This post updates automatically whenever the song changes." },
+      timestamp
+    }]
+  };
+  await Promise.all([
+    upsertNowPlaying(config.statusChannelId, "nowPlayingMessageId", statusPayload, "status channel"),
+    upsertNowPlaying(config.voiceChannelId, "voiceNowPlayingMessageId", voicePayload, "voice-channel chat")
+  ]);
 };
 
 const automation = new StationAutomation({
@@ -617,6 +654,32 @@ client.once("ready", async () => {
     }
   }
 
+  // Resume pending listener/DJ links after a restart. The currently playing
+  // item is intentionally not persisted; only upcoming items are restored.
+  const pendingQueueCount = urlMusicQueue.getQueue().count;
+  if (pendingQueueCount && config.voiceChannelId) {
+    radio.stop();
+    station.stop();
+    automation.stop();
+    const resumedCount = await urlMusicQueue.resumePersistedQueue();
+    console.log("[Radio queue] Resumed", resumedCount, "pending item(s) after startup.");
+    if (!resumedCount) {
+      // If every saved link is now invalid or unsupported, restore the normal
+      // station instead of leaving the voice channel silent.
+      if (station.getStatus().tracks > 0) {
+        await station.start();
+        automation.start();
+        config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
+      } else {
+        config.streamUrl = "https://streams.radiomast.io/ref-128k-mp3-stereo";
+      }
+      config.save();
+      await radio.start().catch(error => console.error("[Radio queue] Could not restore live station after queue validation:", error.message));
+    }
+  } else if (pendingQueueCount) {
+    console.warn("[Radio queue] Saved items are waiting; configure RADIO_VOICE_CHANNEL_ID to resume playback.");
+  }
+
   // When playlist URLs are configured, play them through the URL queue even if no local station files exist.
   if (Array.isArray(config.playlistUrls) && config.playlistUrls.length) {
     radio.stop();
@@ -739,7 +802,8 @@ client.on("interactionCreate", async interaction => {
           station,
           webPort,
           requestQueue,
-          urlMusicQueue
+          urlMusicQueue,
+          playHistory
         );
       } else if (interaction.commandName === "request") {
         await require("./commands/request").execute(
