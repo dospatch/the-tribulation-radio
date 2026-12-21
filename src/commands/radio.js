@@ -85,6 +85,13 @@ const data = new SlashCommandBuilder()
   )
   .addSubcommand(s =>
     s
+      .setName("maintenance")
+      .setDescription("Post a scheduled maintenance or service notice.")
+      .addStringOption(o => o.setName("title").setDescription("Maintenance notice title.").setRequired(true))
+      .addStringOption(o => o.setName("message").setDescription("Maintenance details and expected impact.").setRequired(true))
+  )
+  .addSubcommand(s =>
+    s
       .setName("panel")
       .setDescription("Post the Tribulation Radio information panel.")
   )
@@ -399,6 +406,21 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
         "📢 Your radio announcement was posted.",
       ephemeral: true
     });
+  }
+
+  if (subcommand === "maintenance") {
+    if (!config.maintenanceAnnouncementsEnabled) {
+      return interaction.reply({ content: "⚠️ Maintenance announcements are disabled in the bot environment.", ephemeral: true });
+    }
+    const title = interaction.options.getString("title", true);
+    const message = interaction.options.getString("message", true);
+    const DeploymentAnnouncements = require("../radio/deployment-announcements");
+    const announcements = new DeploymentAnnouncements(interaction.client, config);
+    const posted = await announcements.announceMaintenance(title, message);
+    if (!posted) {
+      return interaction.reply({ content: "❌ The configured announcement channel is unavailable.", ephemeral: true });
+    }
+    return interaction.reply({ content: "🛠️ Maintenance notice posted to the community announcement channel.", ephemeral: true });
   }
 
   if (subcommand === "update") {

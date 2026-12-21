@@ -103,6 +103,16 @@ Required:
 
 Optional station/channel configuration can also be supplied through environment variables.
 
+### Deployment and release announcements
+
+- `DEPLOYMENT_ANNOUNCEMENTS_ENABLED=true` posts an automated startup/deployment report to `RADIO_UPDATES_CHANNEL_ID`.
+- `DEPLOYMENT_FAILURE_ALERTS_ENABLED=true` reports startup and runtime failures to the updates channel when the bot is connected to Discord.
+- `RELEASE_ANNOUNCEMENTS_ENABLED=true` enables one-time release announcements. Set `RELEASE_VERSION` and `RELEASE_NOTES`; a version is posted to the community announcement channel once and is remembered in `data/config.json`.
+- `MAINTENANCE_ANNOUNCEMENTS_ENABLED=true` enables the staff-only `/radio maintenance` command, which posts a service notice to the community announcement channel.
+- `PROJECT_NAME` controls the project label used in automated reports.
+
+The bot's automated startup report confirms that the Discord bot has connected; it does not guarantee that the external hosting provider has completed every deployment step. Host-side build failures that prevent the process from starting must be monitored by the hosting provider or its deployment integration.
+
 ## Local Development
 
 Requires Node.js 20 or newer.
