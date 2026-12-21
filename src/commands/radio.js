@@ -357,23 +357,24 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
       .trim();
 
     try {
-      new URL(url);
-    } catch {
+      // Apply the same HTTPS, approved-provider, DNS, and public-IP checks used
+      // for listener-submitted links before saving a broadcast source.
+      const safeUrl = await validatePlaybackUrl(url);
+      config.streamUrl = safeUrl;
+      config.save();
+
       return interaction.reply({
-        content: "❌ That is not a valid URL.",
+        content:
+          "✅ Approved radio stream URL saved.\n\n" +
+          "Use **/radio start** to begin playback.",
+        ephemeral: true
+      });
+    } catch (error) {
+      return interaction.reply({
+        content: "❌ Stream URL rejected: " + error.message,
         ephemeral: true
       });
     }
-
-    config.streamUrl = url;
-    config.save();
-
-    return interaction.reply({
-      content:
-        "✅ Radio stream URL saved.\n\n" +
-        "Use **/radio start** to begin playback.",
-      ephemeral: true
-    });
   }
 
   if (subcommand === "announce") {
