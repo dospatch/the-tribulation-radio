@@ -36,6 +36,9 @@ const config = {
   releaseVersion: (process.env.RELEASE_VERSION || "").trim(),
   releaseNotes: (process.env.RELEASE_NOTES || "").trim(),
   lastAnnouncedReleaseVersion: saved.lastAnnouncedReleaseVersion || "",
+  requestCooldownSeconds: Number.isFinite(Number(process.env.RADIO_REQUEST_COOLDOWN_SECONDS))
+    ? Math.min(3600, Math.max(0, Number(process.env.RADIO_REQUEST_COOLDOWN_SECONDS)))
+    : 60,
   requestChannelId: saved.requestChannelId || process.env.RADIO_REQUEST_CHANNEL_ID || "",
   chatChannelId: saved.chatChannelId || process.env.RADIO_CHAT_CHANNEL_ID || "",
   playlistUrls: Array.isArray(saved.playlistUrls) ? saved.playlistUrls : [],
