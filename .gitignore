@@ -4,3 +4,4 @@ data/config.json
 npm-debug.log*
 data/playback-queue.json
 data/playback-queue.json.tmp
+data/requests.json
