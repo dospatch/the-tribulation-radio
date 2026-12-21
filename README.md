@@ -126,6 +126,13 @@ npm start
 The real Discord token must be entered only through environment variables and must never be committed to GitHub.
 \n## URL Requests\n\nMembers can post supported HTTP/HTTPS music or media URLs in the configured `#radio-chat` channel (or the configured request channel if radio chat is unset). The bot starts the first link and adds later links to a FIFO queue. Links are processed with yt-dlp; provider restrictions, region locks, age restrictions, DRM, and unsupported websites may prevent playback. Use only links you have permission to play/rebroadcast.\n\n**Discord Developer Portal requirement:** enable the privileged **Message Content Intent** for the bot under Bot → Privileged Gateway Intents. The bot needs permission to read messages and send replies in the configured link-request channel, and connect/speak in the configured voice channel.\n\nQueue controls are staff-protected: `/radio skip`, `/radio clear`, `/radio pause`, and `/radio resume`. The queue is currently in-memory and clears when the bot restarts.\n
 
+## Song Request Protection
+
+- Each listener may submit one request per 60 seconds.
+- Duplicate pending requests from the same listener are blocked.
+- Staff approval and rejection remain in place.
+- Runtime request records are stored in `data/requests.json` and are ignored by Git so member request history and IDs are not committed.
+
 ## Persistent Playback Queue
 
 Upcoming URL/link requests are saved in `data/playback-queue.json` and restored after a bot process restart. The currently playing track is not resumed; the bot starts with the next pending item. Saved links are rechecked by the URL safety validator before playback, and invalid or unsupported entries are discarded. The queue is capped at 250 restored items.
