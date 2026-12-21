@@ -151,7 +151,8 @@ The configured status channel and voice-channel text chat each keep one editable
 
 ## Song Request Protection
 
-- Each listener may submit one request per 60 seconds.
+- Each listener may submit one request per 60 seconds by default.
+- Set `RADIO_REQUEST_COOLDOWN_SECONDS` to change the cooldown (0 disables it).
 - Duplicate pending requests from the same listener are blocked.
 - Staff approval and rejection remain in place.
 - Runtime request records are stored in `data/requests.json` and are ignored by Git so member request history and IDs are not committed.
