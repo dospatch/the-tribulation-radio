@@ -6,7 +6,11 @@ Tribulation Radio is a 24/7 Discord radio station built for Discord voice playba
 
 ## Current Features
 
-- 24/7 Discord voice playback\n- Automatic playback of links posted in the configured radio chat\n- FIFO queue: links submitted during playback are queued\n- URL queue controls: `/radio queue`, `/radio skip`, `/radio clear`, `/radio pause`, `/radio resume`\n- yt-dlp-based audio extraction for supported public URLs
+- 24/7 Discord voice playback
+- Automatic playback of links posted in the configured radio chat
+- FIFO queue: links submitted during playback are queued
+- URL queue controls: `/radio queue`, `/radio skip`, `/radio clear`, `/radio pause`, `/radio resume`
+- yt-dlp-based audio extraction for supported public URLs
 - Server-deafened radio bot that can still transmit/play audio
 - FFmpeg stream handling with automatic reconnects
 - Built-in station music library
@@ -30,7 +34,12 @@ Tribulation Radio is a 24/7 Discord radio station built for Discord voice playba
 - `/radio stream`
 - `/radio announce`
 - `/radio panel`
-- `/radio requests`\n- `/radio queue`\n- `/radio skip`\n- `/radio clear`\n- `/radio pause`\n- `/radio resume`
+- `/radio requests`
+- `/radio queue`
+- `/radio skip`
+- `/radio clear`
+- `/radio pause`
+- `/radio resume`
 - `/radio approve`
 - `/radio reject`
 - `/request`
@@ -115,16 +124,26 @@ The bot's automated startup report confirms that the Discord bot has connected; 
 
 ## Local Development
 
-Requires Node.js 20 or newer.
+Requires Node.js 22.12 or newer.
 
 ```bash
 npm install
 npm run deploy
+npm run check
+npm test
 npm start
 ```
 
 The real Discord token must be entered only through environment variables and must never be committed to GitHub.
-\n## URL Requests\n\nMembers can post supported HTTP/HTTPS music or media URLs in the configured `#radio-chat` channel (or the configured request channel if radio chat is unset). The bot starts the first link and adds later links to a FIFO queue. Links are processed with yt-dlp; provider restrictions, region locks, age restrictions, DRM, and unsupported websites may prevent playback. Use only links you have permission to play/rebroadcast.\n\n**Discord Developer Portal requirement:** enable the privileged **Message Content Intent** for the bot under Bot → Privileged Gateway Intents. The bot needs permission to read messages and send replies in the configured link-request channel, and connect/speak in the configured voice channel.\n\nQueue controls are staff-protected: `/radio skip`, `/radio clear`, `/radio pause`, and `/radio resume`. The queue is currently in-memory and clears when the bot restarts.\n
+
+## URL Requests
+
+Members can post supported HTTP/HTTPS music or media URLs in the configured `#radio-chat` channel (or the configured request channel if radio chat is unset). The bot starts the first link and adds later links to a FIFO queue. Links are processed with yt-dlp; provider restrictions, region locks, age restrictions, DRM, and unsupported websites may prevent playback. Use only links you have permission to play/rebroadcast.
+
+**Discord Developer Portal requirement:** enable the privileged **Message Content Intent** for the bot under Bot → Privileged Gateway Intents. The bot needs permission to read messages and send replies in the configured link-request channel, and connect/speak in the configured voice channel.
+
+Queue controls are staff-protected: `/radio skip`, `/radio clear`, `/radio pause`, and `/radio resume`. Upcoming URL requests are saved and restored after restart when the host preserves the `data/` directory.
+
 
 ## Persistent Now Playing Panels
 
