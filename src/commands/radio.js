@@ -448,7 +448,7 @@ async function execute(interaction, radio, station, webPort, requestQueue, urlMu
     const lines = entries.map((entry, index) => {
       const timestamp = Math.floor(Date.parse(entry.playedAt) / 1000);
       const requester = entry.requesterId ? " • Requested by <@" + entry.requesterId + ">" : "";
-      return (index + 1) + ". **" + String(entry.title || "Unknown track").replace(/\\*/g, "\\\\*").slice(0, 180) + "**\n   " + String(entry.source || "Radio") + requester + (Number.isFinite(timestamp) ? " • <t:" + timestamp + ":R>" : "");
+      return (index + 1) + ". **" + String(entry.title || "Unknown track").replace(/\*/g, "\\*").slice(0, 180) + "**\n   " + String(entry.source || "Radio") + requester + (Number.isFinite(timestamp) ? " • <t:" + timestamp + ":R>" : "");
     });
     return interaction.reply({
       content: entries.length
