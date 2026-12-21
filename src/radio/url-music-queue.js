@@ -19,6 +19,7 @@ class UrlMusicQueue {
 
     this.stopped = false;
     this.onEmpty = null;
+    this.onTrackStart = null;
     this.player.on(AudioPlayerStatus.Idle, () => {
       console.warn("[Radio player] Idle; advancing queue. Current item:", this.current?.url || "none");
       this.cleanupProcess();
@@ -386,7 +387,11 @@ class UrlMusicQueue {
       });
       this.player.play(resource);
       console.log("Tribulation Radio URL playback:", playbackUrl);
-      this.announce("🎶 **Now playing**\n" + playbackUrl + "\nRequested by <@" + this.current.requester + ">").catch(() => {});
+      if (typeof this.onTrackStart === "function") {
+        Promise.resolve(this.onTrackStart(this.current)).catch(error =>
+          console.error("[Radio queue] Now Playing update failed:", error.message)
+        );
+      }
       if (child) {
         let outputBytes = 0;
         child.stdout?.on("data", chunk => { outputBytes += chunk.length; });
