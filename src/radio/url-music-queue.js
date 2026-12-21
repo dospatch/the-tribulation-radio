@@ -77,8 +77,9 @@ class UrlMusicQueue {
     }
     this.items = validItems;
     this.persistQueue();
-    if (this.items.length) await this.playNext();
-    return this.items.length;
+    const resumedCount = this.items.length;
+    if (resumedCount) await this.playNext();
+    return resumedCount;
   }
 
   async resolvePlaylist(url) {
