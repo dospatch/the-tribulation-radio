@@ -49,7 +49,11 @@ jobs:
         run: |
           git fetch --tags --force
           latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | head -n 1)
-          if [ -z "$latest" ]; then
+          package_version=$(node -p "require('./package.json').version")
+          package_tag="v$package_version"
+          if [ -n "$package_version" ] && [ "$package_tag" != "$latest" ] && [ "$(printf '%s\n' "$latest" "$package_tag" | sort -V | tail -n 1)" = "$package_tag" ]; then
+            next="$package_tag"
+          elif [ -z "$latest" ]; then
             next="v1.0.0"
           else
             version="${latest#v}"
@@ -57,7 +61,7 @@ jobs:
             next="v${major}.${minor}.$((patch + 1))"
           fi
           echo "version=$next" >> "$GITHUB_OUTPUT"
-          echo "Next release: $next"
+          echo "Next release: $next (package.json: $package_tag)"
 
       - name: Publish GitHub Release
         id: publish
