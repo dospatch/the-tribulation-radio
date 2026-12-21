@@ -31,7 +31,15 @@ class UrlMusicQueue {
     this.player.on("error", error => {
       console.error("URL music playback error:", error.message, error.resource?.playStream?.readableLength);
       this.cleanupProcess();
-      this.playNext();
+      if (this.items.length) {
+        Promise.resolve().then(() => this.playNext()).catch(nextError =>
+          console.error("[Radio queue] Could not advance after playback error:", nextError.message)
+        );
+      } else if (!this.stopped && typeof this.onEmpty === "function") {
+        Promise.resolve().then(() => this.onEmpty()).catch(recoveryError =>
+          console.error("[Radio queue] Could not restore the station after playback error:", recoveryError.message)
+        );
+      }
     });
   }
 
