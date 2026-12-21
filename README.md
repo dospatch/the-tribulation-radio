@@ -33,8 +33,10 @@ Tribulation Radio is a 24/7 Discord radio station built for Discord voice playba
 - `/radio volume`
 - `/radio stream`
 - `/radio announce`
+- `/radio maintenance`
 - `/radio panel`
 - `/radio requests`
+- `/radio history`
 - `/radio queue`
 - `/radio skip`
 - `/radio clear`
