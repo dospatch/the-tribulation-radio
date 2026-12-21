@@ -145,6 +145,10 @@ Members can post supported HTTP/HTTPS music or media URLs in the configured `#ra
 Queue controls are staff-protected: `/radio skip`, `/radio clear`, `/radio pause`, and `/radio resume`. Upcoming URL requests are saved and restored after restart when the host preserves the `data/` directory.
 
 
+## Recently Played History
+
+The bot records the latest 50 tracks across the local station, live stream metadata, and listener/DJ URL playback. Use `/radio history` to view the 10 most recent entries. History is stored in `data/play-history.json`, written atomically, and excluded from Git.
+
 ## Persistent Now Playing Panels
 
 The configured status channel and voice-channel text chat each keep one editable Now Playing message. Local station tracks, live stream metadata, and listener/DJ URL queue tracks update the saved message instead of posting a new message every time. If a saved message is deleted, the bot creates a replacement and remembers its new message ID.
