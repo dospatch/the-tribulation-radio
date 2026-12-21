@@ -12,7 +12,10 @@ class PlayHistory {
   load() {
     try {
       const saved = JSON.parse(fs.readFileSync(this.file, "utf8"));
-      this.entries = Array.isArray(saved) ? saved.slice(0, this.limit) : [];
+      this.entries = Array.isArray(saved)
+        ? saved.filter(entry => entry && typeof entry.title === "string" && typeof entry.playedAt === "string")
+            .slice(0, this.limit)
+        : [];
     } catch {
       this.entries = [];
     }
