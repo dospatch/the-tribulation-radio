@@ -63,7 +63,12 @@ async function upsertNowPlaying(channelId, configKey, payload, label) {
     try {
       return await discordRest.patch(Routes.channelMessage(channelId, config[configKey]), { body: payload });
     } catch (error) {
-      console.warn("[Now Playing] Saved message could not be edited; creating a replacement:", error.message);
+      const messageWasDeleted = error?.code === 10008 || error?.status === 404;
+      if (!messageWasDeleted) {
+        console.error("[Now Playing] Could not edit the saved message in", label + ":", error.message);
+        return null;
+      }
+      console.warn("[Now Playing] Saved message was deleted; creating a replacement in", label + ".");
     }
   }
   try {
