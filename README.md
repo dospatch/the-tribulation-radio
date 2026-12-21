@@ -128,7 +128,7 @@ The real Discord token must be entered only through environment variables and mu
 
 ## Persistent Now Playing Panels
 
-The configured status channel and voice-channel text chat each keep one editable Now Playing message. Track changes update the saved message instead of posting a new message every time. If a saved message is deleted, the bot creates a replacement and remembers its new message ID.
+The configured status channel and voice-channel text chat each keep one editable Now Playing message. Local station tracks, live stream metadata, and listener/DJ URL queue tracks update the saved message instead of posting a new message every time. If a saved message is deleted, the bot creates a replacement and remembers its new message ID.
 
 ## Song Request Protection
 
