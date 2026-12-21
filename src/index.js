@@ -16,6 +16,7 @@ const UrlMusicQueue = require("./radio/url-music-queue");
 const StationEngine = require("./radio/station");
 const RequestQueue = require("./radio/requests");
 const StationAutomation = require("./radio/automation");
+const DeploymentAnnouncements = require("./radio/deployment-announcements");
 const path = require("node:path");
 const { liveEmbed, liveButtons } = require("./radio/embeds");
 const { canControlRadio } = require("./permissions");
@@ -149,6 +150,7 @@ const automation = new StationAutomation({
   requestQueue,
   channels: { announcement: null }
 });
+const deploymentAnnouncements = new DeploymentAnnouncements(client, config);
 
 // When submitted-link playback drains, restore the continuous station stream.
 urlMusicQueue.onEmpty = async () => {
@@ -603,6 +605,7 @@ client.once("ready", async () => {
     }
   } catch (error) {
     console.error("Auto-start failed:", error.message);
+    await deploymentAnnouncements.announceFailure("Radio startup failed", error).catch(() => {});
     if (config.voiceChannelId && radio.running) {
       // A transient Discord voice IP-discovery/socket failure during Render
       // startup must not leave the station marked running but silent forever.
@@ -628,6 +631,13 @@ client.once("ready", async () => {
       }
     }
   }
+
+  await deploymentAnnouncements.announceStartup().catch(error =>
+    console.error("[Deployment announcements] Startup report failed:", error.message)
+  );
+  await deploymentAnnouncements.announceReleaseIfNew().catch(error =>
+    console.error("[Deployment announcements] Release announcement failed:", error.message)
+  );
 });
 
 client.on("messageCreate", async message => {
