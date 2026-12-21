@@ -626,6 +626,19 @@ client.once("ready", async () => {
     automation.stop();
     const resumedCount = await urlMusicQueue.resumePersistedQueue();
     console.log("[Radio queue] Resumed", resumedCount, "pending item(s) after startup.");
+    if (!resumedCount) {
+      // If every saved link is now invalid or unsupported, restore the normal
+      // station instead of leaving the voice channel silent.
+      if (station.getStatus().tracks > 0) {
+        await station.start();
+        automation.start();
+        config.streamUrl = "http://127.0.0.1:" + webPort + "/stream";
+      } else {
+        config.streamUrl = "https://streams.radiomast.io/ref-128k-mp3-stereo";
+      }
+      config.save();
+      await radio.start().catch(error => console.error("[Radio queue] Could not restore live station after queue validation:", error.message));
+    }
   } else if (pendingQueueCount) {
     console.warn("[Radio queue] Saved items are waiting; configure RADIO_VOICE_CHANNEL_ID to resume playback.");
   }
