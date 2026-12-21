@@ -999,6 +999,7 @@ process.on(
       "Unhandled rejection:",
       error
     );
+    deploymentAnnouncements.announceFailure("Unhandled promise rejection", error).catch(() => {});
   }
 );
 
@@ -1009,6 +1010,7 @@ process.on(
       "Uncaught exception:",
       error
     );
+    deploymentAnnouncements.announceFailure("Uncaught exception", error).catch(() => {});
   }
 );
 
