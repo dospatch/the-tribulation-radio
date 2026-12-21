@@ -1010,7 +1010,18 @@ process.on(
       "Uncaught exception:",
       error
     );
-    deploymentAnnouncements.announceFailure("Uncaught exception", error).catch(() => {});
+
+    // Node.js cannot safely continue after an uncaught exception. Give the
+    // Discord alert a short window to send, then let the host restart the bot.
+    const shutdownTimer = setTimeout(() => process.exit(1), 5000);
+    Promise.resolve(deploymentAnnouncements.announceFailure("Uncaught exception", error))
+      .catch(alertError => {
+        console.error("[Deployment announcements] Could not send uncaught-exception alert:", alertError.message);
+      })
+      .finally(() => {
+        clearTimeout(shutdownTimer);
+        process.exit(1);
+      });
   }
 );
 
