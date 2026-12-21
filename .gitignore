@@ -6,3 +6,5 @@ data/playback-queue.json
 data/playback-queue.json.tmp
 data/requests.json
 data/requests.json.tmp
+data/play-history.json
+data/play-history.json.tmp
